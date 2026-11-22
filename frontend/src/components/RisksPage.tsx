@@ -12,6 +12,8 @@ import {
 } from "../utils/riskEvaluation"
 
 interface RisksPageProps {
+  metric: "income" | "cashFlow" | "revenue"
+  focus: string
   onNavigate: (page: "overview" | "documents" | "analysis" | "risks" | "assistant") => void
   selectedPeriod: Period
   onPeriodChange: (period: Period) => void
@@ -104,7 +106,7 @@ function InfoIcon() {
 }
 
 export default function RisksPage({
-  onNavigate,
+  metric, focus, onNavigate,
   selectedPeriod,
   onPeriodChange,
 }: RisksPageProps) {
@@ -114,6 +116,8 @@ export default function RisksPage({
   const evaluation = evaluateRisks(selectedPeriod)
   const { rules, summary } = evaluation
 
+  const activeMetric = focus === "income" || focus === "cashFlow" || focus === "revenue" ? focus : metric
+  const related = {income:"declining-margin",cashFlow:"declining-cash-flow",revenue:"declining-revenue"}[activeMetric]
   const filteredRules = rules.filter((rule) => {
     if (filter === "all") return true
     return rule.status === filter
@@ -275,7 +279,7 @@ export default function RisksPage({
             </p>
           </div>
         ) : (
-          filteredRules.map((rule) => <RiskCard key={rule.id} rule={rule} />)
+          [...filteredRules].sort((a,b) => Number(b.id === related) - Number(a.id === related)).map(rule => <RiskCard key={rule.id} rule={rule} />)
         )}
       </main>
 
@@ -359,6 +363,7 @@ function RiskCard({ rule }: { rule: RiskRule }) {
       </div>
 
       <p className="rule-explanation">{rule.explanation}</p>
+      <a className="statement-download" href={`#/analysis?year=${rule.period}&focus=${rule.id.includes("cash-flow") ? "cashFlow" : rule.id.includes("ratio") ? "liquidity" : rule.id.includes("debt") ? "debt" : rule.id.includes("revenue") ? "revenue" : "margin"}`}>View supporting figures</a>
     </article>
   )
 }

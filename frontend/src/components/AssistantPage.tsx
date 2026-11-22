@@ -129,7 +129,7 @@ export default function AssistantPage() {
             <i /> Demo assistant
           </span>
           <h1>Ask the financials.</h1>
-          <p>Deterministic explanations from the Northstar sample dataset.</p>
+          <p>Ask about revenue, profit, cash flow, or risk in the Northstar sample.</p>
         </div>
         <div className="assistant-scope">
           <strong>Dataset scope</strong>
@@ -170,7 +170,7 @@ export default function AssistantPage() {
           <div className="conversation-top">
             <div>
               <i />
-              <span>FinSight reasoning layer</span>
+              <span>FinSight Assistant</span>
             </div>
             <span>Current session</span>
           </div>

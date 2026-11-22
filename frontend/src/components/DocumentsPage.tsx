@@ -1,3 +1,4 @@
+import SampleReport from "./SampleReport"
 import {
   useCallback,
   useRef,
@@ -215,6 +216,7 @@ export default function DocumentsPage({
           <p>Select a PDF to simulate processing. No file is sent anywhere.</p>
         </div>
       </header>
+      <SampleReport />
 
       {/* File selection dropzone */}
       <section

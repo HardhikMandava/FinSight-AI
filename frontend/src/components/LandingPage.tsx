@@ -117,18 +117,17 @@ export default function LandingPage({
         {/* Hero Section: Centered Monumental Direction */}
         <section className="landing-hero">
           <div className="hero-copy">
-            <h1>Read reported numbers. Verify the reasoning.</h1>
+            <h1>Revenue grew 7.5%. Why did net income fall?</h1>
             <p>
-              Connect reported financial statements, deterministic ratios, and
-              transparent risk screening into one traceable workspace.
+              Follow Northstar’s FY2024 results from revenue to profit, then check the figures behind the change.
             </p>
             <div className="hero-actions">
               <button
                 className="button hero-primary"
-                onClick={onExplore}
+                onClick={() => { window.location.hash = "/analysis?year=FY2024&focus=bridge" }}
                 type="button"
               >
-                Explore demo workspace <ArrowIcon />
+                Trace the change <ArrowIcon />
               </button>
             </div>
             <p className="hero-honesty">
@@ -211,7 +210,7 @@ export default function LandingPage({
             <div className="floating-proof proof-formula">
               <span className="proof-tag">fx</span>
               <div>
-                <strong>Deterministic ratio</strong>
+                <strong>Net margin formula</strong>
                 <small>43.86 ÷ 516 = 8.5%</small>
               </div>
             </div>
@@ -228,14 +227,14 @@ export default function LandingPage({
         <section className="capabilities-section" id="capabilities">
           <article className="capability-editorial capability-analysis">
             <div className="capability-copy">
-              <h2>Numbers with a point of view.</h2>
+              <h2>Compare years. See the formula.</h2>
               <p>
                 Inspect five-year historical performance, compare fiscal periods,
-                and review deterministic formulas directly alongside reported statement items.
+                and check each calculation against the sample statements.
               </p>
               <button
                 className="button text-link"
-                onClick={onExplore}
+                onClick={() => { window.location.hash = "/analysis" }}
                 type="button"
               >
                 Open analysis <ArrowIcon />
@@ -319,7 +318,7 @@ export default function LandingPage({
         {/* Traceability Lineage Section */}
         <section className="trace-section">
           <div>
-            <h2>Three layers with one clear lineage.</h2>
+            <h2>Where the figures come from</h2>
           </div>
           <div className="trace-stack">
             <article className="surface">
@@ -327,7 +326,7 @@ export default function LandingPage({
               <div>
                 <h3>Reported statement figures</h3>
                 <p>
-                  Line items extracted directly from source filings without alterations.
+                  View annual figures from the Northstar sample report.
                 </p>
               </div>
               <b className="tabular-nums">$516M</b>
@@ -335,7 +334,7 @@ export default function LandingPage({
             <article className="surface">
               <span className="trace-layer-label">Formula</span>
               <div>
-                <h3>Deterministic formulas</h3>
+                <h3>Ratio calculations</h3>
                 <p>
                   Mathematical ratios and percentage changes with visible definitions.
                 </p>
@@ -347,7 +346,7 @@ export default function LandingPage({
               <div>
                 <h3>Evidence & citations</h3>
                 <p>
-                  Page-level citations and bounding boxes are supported with backend extraction.
+                  Source links for uploaded PDFs are planned.
                 </p>
               </div>
               <b>Planned</b>
@@ -385,7 +384,7 @@ export default function LandingPage({
 
         {/* Final CTA Section */}
         <section className="landing-final">
-          <h2>See the full reasoning layer.</h2>
+          <h2>Explore Northstar’s financials.</h2>
           <p>
             Inspect the five-year Northstar dataset across overview, analysis, risk screening,
             and the interactive demo assistant.
@@ -409,7 +408,7 @@ export default function LandingPage({
           </div>
           <p className="landing-tagline">
             Financial document intelligence prototype combining reported statement figures,
-            deterministic ratios, and risk indicators.
+            financial ratios, and risk indicators.
           </p>
         </div>
         <div className="landing-footer-links">

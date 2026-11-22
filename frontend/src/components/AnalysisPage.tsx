@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from "react"
+import ReturnDrivers from "./ReturnDrivers"
+import { revealChartWhenVisible } from "../utils/chartMotion"
+import { useEffect, useState, type ReactNode } from "react"
 import {
   type Period,
   PERIODS_NEWEST_FIRST,
@@ -22,11 +24,27 @@ import {
   type CalculationResult,
 } from "../utils/financialCalculations"
 
+const exportFields = {
+  revenue: "Revenue", income: "Net income", cashFlow: "Operating cash flow", assets: "Total assets",
+  currentAssets: "Current assets", currentLiabilities: "Current liabilities", totalLiabilities: "Total liabilities",
+  equity: "Shareholders’ equity", interestBearingDebt: "Interest-bearing debt", margin: "Net margin",
+} as const
+const statementCsv = [
+  ["Northstar Manufacturing (fictional)", "Unit", ...PERIODS_CHRONOLOGICAL],
+  ...(Object.keys(exportFields) as (keyof typeof exportFields)[]).map(key => [
+    exportFields[key], key === "margin" ? "Percent" : "USD millions",
+    ...PERIODS_CHRONOLOGICAL.map(year => Number(financialData[year][key].toFixed(2))),
+  ]),
+].map(row => row.join(",")).join("\r\n")
+
 type StatementTab = "income" | "balance" | "cashFlow"
 type ChartMetric = "revenue" | "income" | "cashFlow"
 type ChartMode = "comparison" | "trend"
 
 interface AnalysisPageProps {
+  focus: string
+  chartMetric: ChartMetric
+  setChartMetric: (metric: ChartMetric) => void
   onNavigate: (page: "overview" | "documents" | "analysis" | "risks" | "assistant") => void
   selectedPeriod: Period
   onPeriodChange: (period: Period) => void
@@ -109,12 +127,22 @@ function CheckIcon() {
 }
 
 export default function AnalysisPage({
-  onNavigate,
+  focus, chartMetric, setChartMetric,
   selectedPeriod,
   onPeriodChange,
 }: AnalysisPageProps) {
   const [statementTab, setStatementTab] = useState<StatementTab>("income")
-  const [chartMetric, setChartMetric] = useState<ChartMetric>("revenue")
+  useEffect(() => {
+    if (!focus) return
+    const tabs: Record<string, StatementTab> = { revenue: "income", margin: "income", cashFlow: "cashFlow", liquidity: "balance", debt: "balance" }
+    if (tabs[focus]) setStatementTab(tabs[focus])
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(focus)
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: "center" })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focus])
   const [chartMode, setChartMode] = useState<ChartMode>("comparison")
   const [tooltip, setTooltip] = useState<{
     left: number
@@ -482,6 +510,7 @@ export default function AnalysisPage({
           <span className="sample-badge">Sample dataset</span>
         </div>
       </header>
+      <ReturnDrivers period={selectedPeriod} expanded={focus === "bridge"} />
 
       {/* Section 1: Key Ratios */}
       <section
@@ -722,6 +751,7 @@ export default function AnalysisPage({
         <div className="section-header-row">
           <div>
             <h2 id="statements-title">Financial statement extracts</h2>
+            <a className="statement-download" href={"data:text/csv;charset=utf-8," + encodeURIComponent(statementCsv)} download="Northstar-FY2020-FY2024.csv">Download five-year CSV ↓</a>
             <p className="section-subtitle">
               Partial extracts · Figures in USD millions · Desktop columns
               ordered newest first
@@ -802,7 +832,7 @@ export default function AnalysisPage({
               <tbody>
                 {statementTab === "income" && (
                   <>
-                    <tr>
+                    <tr id="revenue" tabIndex={-1} className={focus === "revenue" ? "linked-figure" : undefined}>
                       <th scope="row">Revenue ($M)</th>
                       {PERIODS_NEWEST_FIRST.map((p) => (
                         <td
@@ -828,7 +858,7 @@ export default function AnalysisPage({
                         </td>
                       ))}
                     </tr>
-                    <tr className="subtotal-row">
+                    <tr id="margin" tabIndex={-1} className={focus === "margin" ? "subtotal-row linked-figure" : "subtotal-row"}>
                       <th scope="row">Net Profit Margin (%)</th>
                       {PERIODS_NEWEST_FIRST.map((p) => (
                         <td
@@ -886,7 +916,7 @@ export default function AnalysisPage({
 
                 {statementTab === "balance" && (
                   <>
-                    <tr>
+                    <tr id="liquidity" tabIndex={-1} className={focus === "liquidity" ? "linked-figure" : undefined}>
                       <th scope="row">Current Assets ($M)</th>
                       {PERIODS_NEWEST_FIRST.map((p) => (
                         <td
@@ -951,7 +981,7 @@ export default function AnalysisPage({
                         </td>
                       ))}
                     </tr>
-                    <tr>
+                    <tr id="debt" tabIndex={-1} className={focus === "debt" ? "linked-figure" : undefined}>
                       <th scope="row">Interest-Bearing Debt ($M)</th>
                       {PERIODS_NEWEST_FIRST.map((p) => (
                         <td
@@ -994,7 +1024,7 @@ export default function AnalysisPage({
 
                 {statementTab === "cashFlow" && (
                   <>
-                    <tr>
+                    <tr id="cashFlow" tabIndex={-1} className={focus === "cashFlow" ? "linked-figure" : undefined}>
                       <th scope="row">Operating Cash Flow ($M)</th>
                       {PERIODS_NEWEST_FIRST.map((p) => (
                         <td
@@ -1160,6 +1190,8 @@ export default function AnalysisPage({
           <div className="chart-svg-wrap">
             <svg
               aria-label={`${selectedChartLabel} chart: ${chartBars.map((b) => `${b.year} $${b.value}M`).join(", ")}`}
+              key={[chartMetric, selectedPeriod, chartMode].join("-")}
+              ref={revealChartWhenVisible}
               className="chart-svg"
               role="img"
               viewBox="0 0 620 210"
@@ -1214,10 +1246,10 @@ export default function AnalysisPage({
             </span>
             <button
               className="button button-primary action-link-btn"
-              onClick={() => onNavigate("risks")}
+              onClick={() => { window.location.hash = "/risks?year=" + selectedPeriod + "&focus=" + chartMetric }}
               type="button"
             >
-              <span>Evaluate in Risk Screening</span>
+              <span>View related risk rule</span>
               <ArrowRightIcon />
             </button>
           </div>

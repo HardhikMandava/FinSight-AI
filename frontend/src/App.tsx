@@ -1,3 +1,4 @@
+import { revealChartWhenVisible } from "./utils/chartMotion"
 import {
   forwardRef,
   useEffect,
@@ -711,17 +712,11 @@ function FinancialSnapshot({
 function CapitalStructureDonut({ period }: { period: Period }) {
   const current = financialData[period]
   const totalAssets = current.assets
-  const currentAssets = current.currentAssets
-  const fixedAssets = current.assets - current.currentAssets
-  const equity = current.equity
-  const debt = current.interestBearingDebt
-
   const segments = [
-    { label: "Shareholders' equity", value: equity, pct: ((equity / totalAssets) * 100).toFixed(1), stroke: "var(--cat-revenue)" },
-    { label: "Fixed assets & PP&E", value: fixedAssets, pct: ((fixedAssets / totalAssets) * 100).toFixed(1), stroke: "var(--cat-assets)" },
-    { label: "Current assets", value: currentAssets, pct: ((currentAssets / totalAssets) * 100).toFixed(1), stroke: "var(--cat-cashflow)" },
-    { label: "Funded debt", value: debt, pct: ((debt / totalAssets) * 100).toFixed(1), stroke: "var(--cat-debt)" },
-  ]
+    { label: "Shareholders’ equity", value: current.equity, stroke: "var(--cat-revenue)" },
+    { label: "Interest-bearing debt", value: current.interestBearingDebt, stroke: "var(--cat-assets)" },
+    { label: "Other liabilities", value: current.totalLiabilities - current.interestBearingDebt, stroke: "var(--cat-cashflow)" },
+  ].map(segment => ({ ...segment, pct: (100 * segment.value / totalAssets).toFixed(1) }))
 
   const radius = 54
   const circumference = 2 * Math.PI * radius
@@ -729,12 +724,12 @@ function CapitalStructureDonut({ period }: { period: Period }) {
   return (
     <div className="capital-donut-card surface">
       <div className="donut-card-header">
-        <h2>Balance sheet composition</h2>
-        <p>Asset & capital structure · {period}</p>
+        <h2>How assets are financed</h2>
+        <p>Debt, other liabilities & equity · {period}</p>
       </div>
       <div className="donut-body">
         <div className="donut-chart-wrap">
-          <svg className="donut-svg" viewBox="0 0 160 160" width="150" height="150">
+          <svg key={period} ref={revealChartWhenVisible} role="img" aria-label={`Funding mix for ${period}: ${segments.map(s => s.label + " " + s.pct + "%").join(", ")}`} className="donut-svg" viewBox="0 0 160 160" width="150" height="150">
             <circle
               cx="80"
               cy="80"
@@ -762,7 +757,7 @@ function CapitalStructureDonut({ period }: { period: Period }) {
                     strokeWidth="12"
                     strokeDasharray={dashArray}
                     strokeDashoffset={dashOffset}
-                    strokeLinecap="round"
+                    strokeLinecap="butt"
                     className="donut-arc"
                     style={{ transform: "rotate(-90deg)", transformOrigin: "80px 80px" }}
                   />
@@ -1142,7 +1137,9 @@ function PerformanceChart({
           aria-label={`${selectedLabel} chart (${
             chartMode === "comparison" ? "Year comparison" : "5-year trend"
           }): ${chartBars.map((b) => `${b.year} $${b.value}M`).join(", ")}`}
-          className="chart-svg"
+          key={[metric, period, chartMode].join("-")}
+              ref={revealChartWhenVisible}
+              className="chart-svg"
           role="img"
           viewBox="0 0 560 190"
         >
@@ -1364,13 +1361,13 @@ function SettingsPanel({
       key: "light",
       label: "Light",
       icon: "sun",
-      detail: "Warm ivory workspace",
+      detail: "Parchment and navy",
     },
     {
       key: "dark",
       label: "Dark",
       icon: "moon",
-      detail: "Warm charcoal workspace",
+      detail: "Midnight navy",
     },
     {
       key: "system",
@@ -1900,7 +1897,7 @@ function getInitialPreferences(): UserPreferences {
 }
 
 function getRouteFromHash(): AppRoute {
-  const route = window.location.hash.replace(/^#\/?/, "")
+  const route = window.location.hash.split("?")[0].replace(/^#\/?/, "")
   if (
     route === "overview" ||
     route === "documents" ||
@@ -1917,6 +1914,7 @@ function getRouteFromHash(): AppRoute {
 
 export default function App() {
   const [period, setPeriod] = useState<Period>("FY2024")
+  const [destinationFocus, setDestinationFocus] = useState(() => new URLSearchParams(window.location.hash.split("?")[1]).get("focus") ?? "")
   const [metric, setMetric] = useState<Metric>("revenue")
   const [preferences, setPreferences] = useState<UserPreferences>(getInitialPreferences)
   const [deviceReducedMotion, setDeviceReducedMotion] = useState<boolean>(() => {
@@ -1941,9 +1939,14 @@ export default function App() {
 
   useEffect(() => {
     const syncRoute = () => {
+      const query = new URLSearchParams(window.location.hash.split("?")[1])
+      setDestinationFocus(query.get("focus") ?? "")
+      const year = query.get("year") as Period
+      if (PERIODS_NEWEST_FIRST.includes(year)) setPeriod(year)
       setRoute(getRouteFromHash())
       window.scrollTo({ top: 0, behavior: "auto" })
     }
+    syncRoute()
     window.addEventListener("hashchange", syncRoute)
     return () => window.removeEventListener("hashchange", syncRoute)
   }, [])
@@ -2210,12 +2213,14 @@ export default function App() {
             />
           ) : activePage === "analysis" ? (
             <AnalysisPage
+              focus={destinationFocus} chartMetric={metric} setChartMetric={setMetric}
               onNavigate={navigate}
               onPeriodChange={setPeriod}
               selectedPeriod={period}
             />
           ) : activePage === "risks" ? (
             <RisksPage
+              metric={metric} focus={destinationFocus}
               onNavigate={navigate}
               onPeriodChange={setPeriod}
               selectedPeriod={period}
@@ -2270,6 +2275,14 @@ export default function App() {
                   priorPeriod={priorPeriod}
                 />
               </div>
+
+              {previous && (
+                <aside className="annual-brief" aria-label="Annual performance summary">
+                  <strong>{period} performance</strong>
+                  <p>Revenue {current.revenue >= previous.revenue ? "rose" : "fell"} {Math.abs(comparison(current.revenue, previous.revenue)).toFixed(1)}% from {priorPeriod}.
+                    {" "}Net profit margin {current.margin === previous.margin ? "held at" : current.margin > previous.margin ? "increased to" : "declined to"} {current.margin.toFixed(1)}%, with operating cash flow of ${current.cashFlow}M.</p>
+                </aside>
+              )}
 
               {/* Main Content: Performance Trajectory + Capital Structure Donut */}
               <div className="overview-main-grid entrance entrance-2">

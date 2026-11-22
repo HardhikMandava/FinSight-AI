@@ -85,7 +85,7 @@ export default function CinematicProductSequence({
     {
       step: "01",
       title: "Start with the report.",
-      subtitle: "Authentic financial statements provide the primary ground truth.",
+      subtitle: "Start with the figures in Northstar’s sample report.",
     },
     {
       step: "02",
@@ -95,7 +95,7 @@ export default function CinematicProductSequence({
     {
       step: "03",
       title: "See the financial story.",
-      subtitle: "Multi-year trajectories and deterministic ratios reveal the real picture.",
+      subtitle: "Compare five years of results and see how each ratio is calculated.",
     },
     {
       step: "04",
@@ -179,7 +179,7 @@ export default function CinematicProductSequence({
             <span className="static-step-name">Multi-year analysis</span>
             <h3>See the financial story</h3>
             <p>
-              Five-year charts and deterministic ratio evaluations reveal trends
+              Five-year charts and ratio calculations reveal trends
               and margin compression.
             </p>
             <div className="static-chart-preview">
