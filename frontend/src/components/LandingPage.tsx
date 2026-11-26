@@ -1,3 +1,5 @@
+import { motion, MotionConfig } from "motion/react"
+import { EASE_OUT, SPRING, scrollReveal, cardEntrance } from "../utils/motion"
 import { financialData, SAMPLE_NOTICE } from "../data/financialData"
 import { evaluateRisks } from "../utils/riskEvaluation"
 import LogoMark from "./LogoMark"
@@ -5,6 +7,7 @@ import CinematicProductSequence from "./CinematicProductSequence"
 
 type LandingPageProps = {
   onExplore: () => void
+  onUpload: () => void
   isReducedMotion?: boolean
 }
 
@@ -57,9 +60,11 @@ function MiniChart() {
       {years.map((item, index) => (
         <div className="landing-chart-column" key={item.revenue}>
           <span className="landing-chart-value">${item.revenue}M</span>
-          <span
+          <motion.span
             className="landing-chart-bar"
-            style={{ height: `${Math.round((item.revenue / max) * 100)}%` }}
+            initial={{ height: "0%" }}
+            animate={{ height: `${Math.round((item.revenue / max) * 100)}%` }}
+            transition={{ duration: 0.6, delay: 0.2 + index * 0.07, ease: EASE_OUT }}
           />
           <span>FY{2020 + index}</span>
         </div>
@@ -70,18 +75,20 @@ function MiniChart() {
 
 export default function LandingPage({
   onExplore,
+  onUpload,
   isReducedMotion = false,
 }: LandingPageProps) {
   const riskSummary = evaluateRisks("FY2024").summary
 
   const scrollToWorkflow = () => {
-    document.getElementById("product-story")?.scrollIntoView({ behavior: "smooth" })
+    document.getElementById("product-story")?.scrollIntoView({ behavior: isReducedMotion ? "auto" : "smooth" })
   }
 
   return (
+    <MotionConfig reducedMotion={isReducedMotion ? "always" : "user"}>
     <div className="landing-page">
       {/* Skip to Main Content for Accessibility */}
-      <a className="skip-link" href="#main-content">
+      <a className="skip-link" href="#main-content" onClick={e=>{e.preventDefault();document.getElementById("main-content")?.focus()}}>
         Skip to main content
       </a>
 
@@ -89,7 +96,7 @@ export default function LandingPage({
         <button
           aria-label="FinSight AI home"
           className="landing-brand"
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          onClick={() => window.scrollTo({ top: 0, behavior: isReducedMotion ? "auto" : "smooth" })}
           type="button"
         >
           <LogoMark />
@@ -113,32 +120,53 @@ export default function LandingPage({
         </button>
       </header>
 
-      <main id="main-content">
+      <main id="main-content" tabIndex={-1}>
         {/* Hero Section: Centered Monumental Direction */}
         <section className="landing-hero">
-          <div className="hero-copy">
+          <motion.div
+            className="hero-copy"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: EASE_OUT }}
+          >
             <h1>Revenue grew 7.5%. Why did net income fall?</h1>
             <p>
-              Follow Northstar’s FY2024 results from revenue to profit, then check the figures behind the change.
+              Open Northstar’s statements to see what changed, or bring your own PDF to compare figures and trace them to the source.
             </p>
             <div className="hero-actions">
-              <button
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                transition={SPRING}
                 className="button hero-primary"
-                onClick={() => { window.location.hash = "/analysis?year=FY2024&focus=bridge" }}
+                onClick={onExplore}
                 type="button"
               >
-                Trace the change <ArrowIcon />
-              </button>
+                Explore sample report <ArrowIcon />
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                transition={SPRING}
+                className="button hero-secondary"
+                onClick={onUpload}
+                type="button"
+              >
+                Analyze my PDF
+              </motion.button>
             </div>
             <p className="hero-honesty">
-              Fictional sample data (FY2020–FY2024). No account required. Files remain local in memory.
+              Northstar is a fictional sample. Your PDFs are processed in your browser.
             </p>
-          </div>
+          </motion.div>
 
           {/* Wide Centered Interactive Stage */}
-          <div
+          <motion.div
             className="product-stage"
             aria-label="Preview of the FinSight workspace"
+            initial={{ opacity: 0, y: 26, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.65, delay: 0.12, ease: EASE_OUT }}
           >
             <div className="stage-glow" />
             <div className="preview-window surface">
@@ -159,15 +187,17 @@ export default function LandingPage({
                   <span className="preview-period-badge">FY2024</span>
                 </div>
                 <div className="preview-metrics">
-                  {heroMetrics.map((metric) => (
-                    <article
+                  {heroMetrics.map((metric, idx) => (
+                    <motion.article
                       className={`preview-metric ${metric.tone}`}
                       key={metric.label}
+                      {...cardEntrance(idx + 2)}
+                      whileHover={{ y: -2, scale: 1.015 }}
                     >
                       <span className="metric-label">{metric.label}</span>
                       <strong className="metric-value tabular-nums">{metric.value}</strong>
                       <span className="metric-change tabular-nums">{metric.detail}</span>
-                    </article>
+                    </motion.article>
                   ))}
                 </div>
                 <div className="preview-lower">
@@ -200,21 +230,31 @@ export default function LandingPage({
                 </div>
               </div>
             </div>
-            <div className="floating-proof proof-source">
+            <motion.div
+              className="floating-proof proof-source"
+              initial={{ opacity: 0, x: -16, scale: 0.94 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              transition={{ delay: 0.35, ...SPRING }}
+            >
               <span className="proof-tag">01</span>
               <div>
                 <strong>Reported figure</strong>
                 <small>Revenue $516M · FY2024</small>
               </div>
-            </div>
-            <div className="floating-proof proof-formula">
+            </motion.div>
+            <motion.div
+              className="floating-proof proof-formula"
+              initial={{ opacity: 0, x: 16, scale: 0.94 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              transition={{ delay: 0.45, ...SPRING }}
+            >
               <span className="proof-tag">fx</span>
               <div>
                 <strong>Net margin formula</strong>
                 <small>43.86 ÷ 516 = 8.5%</small>
               </div>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         </section>
 
         {/* Section 6: Cinematic Apple-Style Scroll Product Presentation */}
@@ -225,7 +265,7 @@ export default function LandingPage({
 
         {/* Core Capabilities Section */}
         <section className="capabilities-section" id="capabilities">
-          <article className="capability-editorial capability-analysis">
+          <motion.article className="capability-editorial capability-analysis" {...scrollReveal(0)}>
             <div className="capability-copy">
               <h2>Compare years. See the formula.</h2>
               <p>
@@ -255,9 +295,9 @@ export default function LandingPage({
               </div>
               <p>−1.5 percentage points YoY</p>
             </div>
-          </article>
+          </motion.article>
 
-          <article className="capability-editorial capability-risk">
+          <motion.article className="capability-editorial capability-risk" {...scrollReveal(0.06)}>
             <div className="rule-list-visual">
               <div>
                 <i className="watch" />
@@ -285,20 +325,18 @@ export default function LandingPage({
               </div>
             </div>
             <div className="capability-copy">
-              <h2>Flags, not black boxes.</h2>
+              <h2>See what triggered each flag.</h2>
               <p>
-                Every rule exposes its exact threshold, supporting figures, and evaluation status.
-                Untriggered flags indicate condition absence, not an audited clean bill of health.
+                Inspect each threshold alongside the figures that triggered it. Switch fiscal years to see when a signal first appeared.
               </p>
             </div>
-          </article>
+          </motion.article>
 
-          <article className="capability-editorial capability-evidence">
+          <motion.article className="capability-editorial capability-evidence" {...scrollReveal(0.08)}>
             <div className="capability-copy">
               <h2>Answers that show their working.</h2>
               <p>
-                The demo assistant evaluates questions using structured Northstar data.
-                Full PDF citations and text groundings require server-side extraction.
+                Explore Northstar’s financial questions, or search an uploaded report for a measure and check its source page.
               </p>
             </div>
             <blockquote className="assistant-preview surface">
@@ -309,19 +347,19 @@ export default function LandingPage({
               </p>
               <footer>
                 <span>Calculated from fictional dataset</span>
-                <span>Verified citations planned with backend</span>
+                <span>FY2023–FY2024</span>
               </footer>
             </blockquote>
-          </article>
+          </motion.article>
         </section>
 
         {/* Traceability Lineage Section */}
-        <section className="trace-section">
+        <motion.section className="trace-section" {...scrollReveal(0)}>
           <div>
             <h2>Where the figures come from</h2>
           </div>
           <div className="trace-stack">
-            <article className="surface">
+            <motion.article className="surface" whileHover={{ y: -2, scale: 1.01 }} transition={SPRING}>
               <span className="trace-layer-label">Report</span>
               <div>
                 <h3>Reported statement figures</h3>
@@ -330,8 +368,8 @@ export default function LandingPage({
                 </p>
               </div>
               <b className="tabular-nums">$516M</b>
-            </article>
-            <article className="surface">
+            </motion.article>
+            <motion.article className="surface" whileHover={{ y: -2, scale: 1.01 }} transition={SPRING}>
               <span className="trace-layer-label">Formula</span>
               <div>
                 <h3>Ratio calculations</h3>
@@ -340,37 +378,37 @@ export default function LandingPage({
                 </p>
               </div>
               <b className="tabular-nums">8.5%</b>
-            </article>
-            <article className="surface">
+            </motion.article>
+            <motion.article className="surface" whileHover={{ y: -2, scale: 1.01 }} transition={SPRING}>
               <span className="trace-layer-label">Lineage</span>
               <div>
                 <h3>Evidence & citations</h3>
                 <p>
-                  Source links for uploaded PDFs are planned.
+                  Check extracted figures against the text on their original PDF page.
                 </p>
               </div>
-              <b>Planned</b>
-            </article>
+              <b>PDF page</b>
+            </motion.article>
           </div>
-        </section>
+        </motion.section>
 
         {/* Prototype Scope Matrix */}
-        <section className="scope-section" id="roadmap">
+        <motion.section className="scope-section" id="roadmap" {...scrollReveal(0)}>
           <div className="scope-intro">
-            <h2>Built to make document intelligence tangible.</h2>
+            <h2>What you can explore today.</h2>
           </div>
           <div className="scope-columns">
-            <article className="surface scope-card-available">
+            <motion.article className="surface scope-card-available" whileHover={{ y: -2 }} transition={SPRING}>
               <h3 className="scope-col-header">Available in this demo</h3>
               <ul>
                 <li>Five-year Northstar Manufacturing dataset (FY2020–FY2024)</li>
                 <li>9 calculated financial ratios with missing-data handling</li>
                 <li>7 rule-based screening flags with Watch & Elevated severities</li>
-                <li>Local PDF selection, size checks, and simulated processing</li>
+                <li>Local PDF analysis with page-by-page text and financial figures</li>
                 <li>Interactive demo assistant answering financial queries</li>
               </ul>
-            </article>
-            <article className="surface scope-card-planned">
+            </motion.article>
+            <motion.article className="surface scope-card-planned" whileHover={{ y: -2 }} transition={SPRING}>
               <h3 className="scope-col-header">Requires backend integration</h3>
               <ul>
                 <li>Server-side PDF OCR parsing and table extraction</li>
@@ -378,25 +416,28 @@ export default function LandingPage({
                 <li>Page-level bounding box highlights and citation anchors</li>
                 <li>User accounts, persistent libraries, and multi-tenant workspaces</li>
               </ul>
-            </article>
+            </motion.article>
           </div>
-        </section>
+        </motion.section>
 
         {/* Final CTA Section */}
-        <section className="landing-final">
+        <motion.section className="landing-final" {...scrollReveal(0)}>
           <h2>Explore Northstar’s financials.</h2>
           <p>
             Inspect the five-year Northstar dataset across overview, analysis, risk screening,
             and the interactive demo assistant.
           </p>
-          <button
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            transition={SPRING}
             className="button hero-primary"
             onClick={onExplore}
             type="button"
           >
             Launch demo workspace <ArrowIcon />
-          </button>
-        </section>
+          </motion.button>
+        </motion.section>
       </main>
 
       {/* Landing Footer with Single Exact Disclosure */}
@@ -424,5 +465,6 @@ export default function LandingPage({
         <p className="landing-disclosure">{SAMPLE_NOTICE}</p>
       </footer>
     </div>
+    </MotionConfig>
   )
 }

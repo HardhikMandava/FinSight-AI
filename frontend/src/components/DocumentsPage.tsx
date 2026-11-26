@@ -1,4 +1,7 @@
+import type { ReportPage } from "../lib/pdfReport"
 import SampleReport from "./SampleReport"
+import { motion, AnimatePresence } from "motion/react"
+import { EASE_OUT } from "../utils/motion"
 import {
   useCallback,
   useRef,
@@ -24,7 +27,7 @@ export function formatTime(date: Date): string {
   })
 }
 
-export type DocStatus = "idle" | "simulating" | "done"
+export type DocStatus = "reading" | "done" | "error"
 
 export interface LocalDocument {
   id: string
@@ -33,6 +36,8 @@ export interface LocalDocument {
   size: number
   addedAt: Date
   status: DocStatus
+  pages?: ReportPage[]
+  error?: string
   progress: number
 }
 
@@ -105,19 +110,15 @@ function ArrowLeftIcon() {
 
 export default function DocumentsPage({
   documents,
-  activeSimId,
   onAddDocument,
   onRemoveDocument,
-  onStartSim,
-  onCancelSim,
+  onViewReport,
   onBack,
 }: {
   documents: LocalDocument[]
-  activeSimId: string | null
   onAddDocument: (file: File) => AddDocumentResult
   onRemoveDocument: (id: string) => void
-  onStartSim: (id: string) => void
-  onCancelSim: (id: string) => void
+  onViewReport: (id: string) => void
   onBack: () => void
 }) {
   const [error, setError] = useState("")
@@ -213,10 +214,10 @@ export default function DocumentsPage({
         </button>
         <div className="docs-page-title">
           <h1>Documents</h1>
-          <p>Select a PDF to simulate processing. No file is sent anywhere.</p>
+          <p>Drop a financial report to read its figures and source text privately in your browser.</p>
         </div>
       </header>
-      <SampleReport />
+
 
       {/* File selection dropzone */}
       <section
@@ -251,8 +252,7 @@ export default function DocumentsPage({
             Choose PDF
           </button>
           <p className="docs-drop-hint">
-            Single PDF · max {MAX_SIZE_LABEL} · preliminary browser validation
-            only.
+            One PDF at a time · up to {MAX_SIZE_LABEL} · selectable text supported
           </p>
         </div>
 
@@ -294,144 +294,49 @@ export default function DocumentsPage({
           </div>
         ) : (
           <div className="docs-entries-container" role="list">
-            {documents.map((doc) => {
-              const isSimulating = doc.status === "simulating"
-              const isDone = doc.status === "done"
-              const isAnotherSimRunning =
-                activeSimId !== null && activeSimId !== doc.id
-
-              return (
-                <article
-                  aria-label={`Document: ${doc.name}`}
-                  className="docs-entry-card"
+            <AnimatePresence mode="popLayout">
+              {documents.map(doc => (
+                <motion.article
                   key={doc.id}
+                  layout
+                  initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.3, ease: EASE_OUT }}
+                  className="docs-entry-card"
                   role="listitem"
                 >
-                  <div className="docs-entry-main">
-                    <span className="docs-entry-icon" aria-hidden="true">
-                      <DocFileIcon />
-                    </span>
-                    <div className="docs-entry-meta">
-                      <h3 className="docs-entry-name" title={doc.name}>
-                        {doc.name}
-                      </h3>
-                      <div className="docs-entry-submeta">
-                        <span>{formatBytes(doc.size)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>Added {formatTime(doc.addedAt)}</span>
-                      </div>
-                    </div>
-
-                    <div className="docs-entry-status-tag">
-                      {doc.status === "idle" && (
-                        <span className="status-badge status-idle">
-                          Selected locally
-                        </span>
-                      )}
-
-                      {isDone && (
-                        <button
-                          aria-disabled={isAnotherSimRunning}
-                          className="button docs-action-btn docs-btn-simulate"
-                          disabled={isAnotherSimRunning}
-                          onClick={() => onStartSim(doc.id)}
-                          type="button"
-                        >
-                          Retry simulation
-                        </button>
-                      )}
-                      {doc.status === "simulating" && (
-                        <span className="status-badge status-simulating">
-                          Simulating
-                        </span>
-                      )}
-                      {doc.status === "done" && (
-                        <span className="status-badge status-done">
-                          Demo complete
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="docs-entry-actions">
-                      {doc.status === "idle" && (
-                        <button
-                          aria-disabled={isAnotherSimRunning}
-                          className="button docs-action-btn docs-btn-simulate"
-                          disabled={isAnotherSimRunning}
-                          onClick={() => onStartSim(doc.id)}
-                          title={
-                            isAnotherSimRunning
-                              ? "Another simulation is currently in progress"
-                              : undefined
-                          }
-                          type="button"
-                        >
-                          Simulate processing
-                        </button>
-                      )}
-
-                      {isSimulating && (
-                        <button
-                          className="button docs-action-btn docs-btn-cancel"
-                          onClick={() => onCancelSim(doc.id)}
-                          type="button"
-                        >
-                          Cancel
-                        </button>
-                      )}
-
-                      <button
-                        aria-label={`Remove ${doc.name}`}
-                        className="button docs-entry-remove-btn"
-                        onClick={() => onRemoveDocument(doc.id)}
-                        title="Remove file"
-                        type="button"
-                      >
-                        <CloseIcon />
-                      </button>
-                    </div>
+                <div className="docs-entry-main">
+                  <span className="docs-entry-icon"><DocFileIcon /></span>
+                  <div className="docs-entry-meta">
+                    <h3 className="docs-entry-name">{doc.name}</h3>
+                    <div className="docs-entry-submeta">{formatBytes(doc.size)} · {formatTime(doc.addedAt)}</div>
                   </div>
-
-                  {/* Progress bar during simulation */}
-                  {isSimulating && (
-                    <div className="docs-entry-progress-wrap">
-                      <div className="docs-progress-meta">
-                        <span className="docs-progress-label">
-                          Simulated progress
-                        </span>
-                        <span className="docs-progress-pct" aria-hidden="true">
-                          {doc.progress}%
-                        </span>
-                      </div>
-                      <div
-                        aria-label={`Simulated progress for ${doc.name}: ${doc.progress}%`}
-                        aria-valuemax={100}
-                        aria-valuemin={0}
-                        aria-valuenow={doc.progress}
-                        className="docs-progress-track"
-                        role="progressbar"
-                      >
-                        <div
-                          className="docs-progress-bar-fill"
-                          style={{ width: `${doc.progress}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Completion note */}
-                  {isDone && (
-                    <div className="docs-entry-completion-note" role="status">
-                      Demo complete — this file has not been uploaded or
-                      analyzed.
-                    </div>
-                  )}
-                </article>
-              )
-            })}
+                  <button type="button" className="button docs-entry-remove-btn" aria-label={`Remove ${doc.name}`} onClick={() => onRemoveDocument(doc.id)}><CloseIcon /></button>
+                </div>
+                <div role="status">
+                  {doc.status === "reading" && <>Reading pages… <progress aria-label="PDF reading progress" max={100} value={doc.progress || undefined} /></>}
+                  {doc.error && <p>{doc.error}</p>}
+                  {doc.pages && <p>{doc.pages.length} pages read · {doc.pages.reduce((sum, p) => sum + p.rows.length, 0)} table rows extracted</p>}
+                </div>
+                {doc.pages?.some(page => page.rows.length) && <button className="button" onClick={() => onViewReport(doc.id)}>View report overview →</button>}
+                {doc.pages?.map(p => <details className="extracted-page" key={p.page}>
+                  <summary>Page {p.page}<small>{p.rows.length} extracted rows</small></summary>
+                  {p.unitNotes.map((note, i) => <p key={i}>{note}</p>)}
+                  {p.rows.length > 0 ? <div className="extracted-table"><table>
+                    <caption className="sr-only">Extracted figures on page {p.page}</caption>
+                    <thead><tr><th>Measure</th><th>Period</th><th>Reported value</th></tr></thead>
+                    <tbody>{p.rows.flatMap((row, i) => row.values.map((cell, j) => <tr key={`${i}-${j}`}><th scope="row">{row.label}</th><td>{cell.period}</td><td>{cell.value}</td></tr>))}</tbody>
+                  </table></div> : <p>{p.text ? "No structured financial rows detected. Review the page text below." : "No selectable text found. For a scanned page, run OCR and upload the searchable PDF."}</p>}
+                  {p.text && <details><summary>View source text for page {p.page}</summary><pre>{p.text}</pre></details>}
+                </details>)}
+              </motion.article>
+              ))}
+            </AnimatePresence>
           </div>
         )}
       </section>
+      <SampleReport />
     </div>
   )
 }

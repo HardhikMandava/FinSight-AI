@@ -1,5 +1,11 @@
 import { FormEvent, useEffect, useRef, useState } from "react"
-import { financialData } from "../data/financialData"
+import { motion, AnimatePresence } from "motion/react"
+import { EASE_OUT } from "../utils/motion"
+import {
+  financialData,
+  getPriorPeriod,
+  type Period,
+} from "../data/financialData"
 import { evaluateRisks } from "../utils/riskEvaluation"
 import {
   calculateCurrentRatio,
@@ -14,46 +20,85 @@ type Message = {
 }
 
 const questions = [
-  "How did revenue change in FY2024?",
+  "How did revenue change?",
   "Why did net profit margin change?",
   "What happened to operating cash flow?",
   "Which risk indicators were triggered?",
 ]
 
-function answerQuestion(question: string): string {
-  const query = question.toLowerCase()
-  const current = financialData.FY2024
-  const prior = financialData.FY2023
-
-  if (query.includes("revenue")) {
-    const growth = calculateRevenueGrowth(current.revenue, prior.revenue)
-    return `Demonstration answer: Revenue increased from $${prior.revenue}M in FY2023 to $${current.revenue}M in FY2024. That is a ${
-      growth.status === "available" ? growth.value.toFixed(1) : "—"
-    }% year-over-year increase.`
+function answerQuestion(question: string, selected: Period): string {
+  const q = question.toLowerCase()
+  const years = [...new Set(q.match(/(?:19|20)\d{2}/g) ?? [])]
+    .sort()
+    .map((y) => ("FY" + y) as Period)
+  if (years.length > 2 || years.some((y) => !(y in financialData)))
+    return "Choose one or two fiscal years between FY2020 and FY2024."
+  const year = years[years.length - 1] ?? selected
+  const previous = years.length === 2 ? years[0] : getPriorPeriod(year)
+  if (/risk|trigger/.test(q)) {
+    const describe = (y: Period) => {
+      const flags = evaluateRisks(y).rules.filter(
+        (r) => r.status === "triggered",
+      )
+      return (
+        y +
+        " triggered " +
+        flags.length +
+        " of seven rules. " +
+        flags.map((r) => r.title).join(", ")
+      )
+    }
+    return years.length === 2 ? years.map(describe).join(". ") : describe(year)
   }
-  if (query.includes("margin") || query.includes("profit")) {
-    return `Demonstration answer: Net profit margin declined from ${prior.margin.toFixed(1)}% in FY2023 to ${current.margin.toFixed(1)}% in FY2024, a change of ${(current.margin - prior.margin).toFixed(1)} percentage points. This result reflects net income of $${current.income}M divided by revenue of $${current.revenue}M. The sample data does not provide enough detail to state a cause.`
-  }
-  if (query.includes("cash")) {
-    const change = ((current.cashFlow - prior.cashFlow) / prior.cashFlow) * 100
-    return `Demonstration answer: Operating cash flow decreased from $${prior.cashFlow}M in FY2023 to $${current.cashFlow}M in FY2024, a ${Math.abs(change).toFixed(1)}% decline. The demo identifies the movement but does not infer why it occurred.`
-  }
-  if (query.includes("current ratio") || query.includes("liquidity")) {
-    const ratio = calculateCurrentRatio(
-      current.currentAssets,
-      current.currentLiabilities,
-    )
-    return `Demonstration answer: The FY2024 current ratio is ${
-      ratio.status === "available" ? ratio.value.toFixed(2) : "unavailable"
-    }×, calculated as $${current.currentAssets}M of current assets divided by $${current.currentLiabilities}M of current liabilities. It declined from ${(prior.currentAssets / prior.currentLiabilities).toFixed(2)}× in FY2023.`
-  }
-  if (query.includes("risk") || query.includes("trigger")) {
-    const rules = evaluateRisks("FY2024").rules.filter(
-      (rule) => rule.status === "triggered",
-    )
-    return `Demonstration answer: ${rules.length} of 7 sample indicators are triggered for FY2024: ${rules.map((rule) => rule.title.toLowerCase()).join(", ")}. These are project-defined screening rules, not an official credit rating or a conclusion that the company is unsafe.`
-  }
-  return "This prototype can explain FY2024 revenue growth, net profit margin, operating cash flow, the current ratio, and triggered sample risk indicators. It does not read selected PDFs or answer open-ended document questions yet."
+  const key = /margin/.test(q)
+    ? "margin"
+    : /cash/.test(q)
+      ? "cashFlow"
+      : /liquidity|current ratio/.test(q)
+        ? "liquidity"
+        : /income|profit/.test(q)
+          ? "income"
+          : /revenue|sales/.test(q)
+            ? "revenue"
+            : undefined
+  if (!key)
+    return "Ask about revenue, income, margin, operating cash flow, liquidity, or risk flags."
+  const label = {
+    margin: "Net margin",
+    cashFlow: "Operating cash flow",
+    liquidity: "Current ratio",
+    income: "Net income",
+    revenue: "Revenue",
+  }[key]
+  const value = (y: Period) =>
+    key === "liquidity"
+      ? financialData[y].currentAssets / financialData[y].currentLiabilities
+      : financialData[y][key]
+  const fmt = (v: number) =>
+    key === "margin"
+      ? v.toFixed(1) + "%"
+      : key === "liquidity"
+        ? v.toFixed(2) + "×"
+        : "$" + Number(v.toFixed(2)) + "M"
+  let result = label + " was " + fmt(value(year)) + " in " + year + "."
+  if (!previous) return result + " This is the first reporting period."
+  const delta = value(year) - value(previous)
+  return (
+    result +
+    " In " +
+    previous +
+    " it was " +
+    fmt(value(previous)) +
+    ". " +
+    (delta === 0
+      ? "Unchanged."
+      : (delta > 0 ? "Increase" : "Decrease") +
+        " of " +
+        (key === "margin"
+          ? Math.abs(delta).toFixed(1) + " percentage points"
+          : ((100 * Math.abs(delta)) / value(previous)).toFixed(1) + "%") +
+        ".")
+  )
 }
 
 function SendIcon() {
@@ -72,48 +117,42 @@ function SendIcon() {
   )
 }
 
-export default function AssistantPage() {
+export default function AssistantPage({ period }: { period: Period }) {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 1,
       role: "assistant",
       content:
-        "Ask about Northstar Manufacturing’s FY2024 performance or the sample risk indicators. I’ll answer from the shared fictional dataset.",
+        "Ask about Northstar Manufacturing’s performance or the sample risk indicators. I’ll answer from the shared fictional dataset.",
       meta: "Demonstration only · No document access",
     },
   ])
   const [input, setInput] = useState("")
-  const [loading, setLoading] = useState(false)
+
   const nextId = useRef(2)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [messages, loading])
+    const list = messagesEndRef.current?.parentElement
+    if (list) list.scrollTop = list.scrollHeight
+  }, [messages])
 
   const ask = (question: string) => {
     const clean = question.trim()
-    if (!clean || loading) return
+    if (!clean) return
     const userMessage: Message = {
       id: nextId.current++,
       role: "user",
       content: clean,
     }
-    setMessages((current) => [...current, userMessage])
+    const reply: Message = {
+      id: nextId.current++,
+      role: "assistant",
+      content: answerQuestion(clean, period),
+      meta: "Northstar sample financials",
+    }
+    setMessages((current) => [...current, userMessage, reply])
     setInput("")
-    setLoading(true)
-    window.setTimeout(() => {
-      setMessages((current) => [
-        ...current,
-        {
-          id: nextId.current++,
-          role: "assistant",
-          content: answerQuestion(clean),
-          meta: "Calculated from fictional sample data · Verified document citations require backend integration",
-        },
-      ])
-      setLoading(false)
-    }, 520)
   }
 
   const submit = (event: FormEvent) => {
@@ -129,11 +168,14 @@ export default function AssistantPage() {
             <i /> Demo assistant
           </span>
           <h1>Ask the financials.</h1>
-          <p>Ask about revenue, profit, cash flow, or risk in the Northstar sample.</p>
+          <p>
+            Ask about revenue, profit, cash flow, or risk in the Northstar
+            sample.
+          </p>
         </div>
         <div className="assistant-scope">
           <strong>Dataset scope</strong>
-          <span>FY2020–FY2024 · USD millions</span>
+          <span>{period} selected · USD millions</span>
         </div>
       </header>
 
@@ -143,16 +185,20 @@ export default function AssistantPage() {
             <span>START WITH A QUESTION</span>
             <p>Suggested prompts are supported by the current demonstration.</p>
           </div>
-          {questions.map((question) => (
-            <button
-              disabled={loading}
+          {questions.map((question, idx) => (
+            <motion.button
               key={question}
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.3, delay: idx * 0.05, ease: EASE_OUT }}
+              whileHover={{ x: 3 }}
+              whileTap={{ scale: 0.98 }}
               onClick={() => ask(question)}
               type="button"
             >
               <span>{question}</span>
               <b>↗</b>
-            </button>
+            </motion.button>
           ))}
           <div className="assistant-limit">
             <strong>No PDF access</strong>
@@ -174,33 +220,27 @@ export default function AssistantPage() {
             </div>
             <span>Current session</span>
           </div>
-          <div className="message-list" aria-live="polite">
-            {messages.map((message) => (
-              <article className={`message ${message.role}`} key={message.id}>
-                <span className="message-author">
-                  {message.role === "assistant" ? "FIN" : "YOU"}
-                </span>
-                <div>
-                  <p>{message.content}</p>
-                  {message.meta && <small>{message.meta}</small>}
-                </div>
-              </article>
-            ))}
-            {loading && (
-              <article className="message assistant loading-message">
-                <span className="message-author">FIN</span>
-                <div>
-                  <p>
-                    <i />
-                    <i />
-                    <i />
-                    <span className="sr-only">
-                      Preparing demonstration answer
-                    </span>
-                  </p>
-                </div>
-              </article>
-            )}
+          <div className="message-list" role="log" aria-label="Conversation">
+            <AnimatePresence initial={false}>
+              {messages.map((message) => (
+                <motion.article
+                  className={`message ${message.role}`}
+                  key={message.id}
+                  initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.28, ease: EASE_OUT }}
+                >
+                  <span className="message-author">
+                    {message.role === "assistant" ? "FIN" : "YOU"}
+                  </span>
+                  <div>
+                    <p>{message.content}</p>
+                    {message.meta && <small>{message.meta}</small>}
+                  </div>
+                </motion.article>
+              ))}
+            </AnimatePresence>
             <div ref={messagesEndRef} />
           </div>
           <form className="assistant-composer" onSubmit={submit}>
@@ -215,7 +255,7 @@ export default function AssistantPage() {
             />
             <button
               aria-label="Send question"
-              disabled={!input.trim() || loading}
+              disabled={!input.trim()}
               type="submit"
             >
               <SendIcon />

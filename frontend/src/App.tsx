@@ -1,10 +1,18 @@
+import { motion, AnimatePresence, MotionConfig } from "motion/react"
+import { SPRING, EASE_OUT, pageTransition, tabTransition, panelEntrance } from "./utils/motion"
+import MetricTile from "./components/MetricTile"
+import UploadedWorkspace from "./components/UploadedWorkspace"
+import { readReport } from "./lib/pdfReport"
+import { groupKeys } from "./utils/groupKeys"
+import FinancialBarChart from "./components/FinancialBarChart"
+import WorkspaceSearch from "./components/WorkspaceSearch"
 import { revealChartWhenVisible } from "./utils/chartMotion"
 import {
   forwardRef,
   useEffect,
+  useId,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react"
 import DocumentsPage, { type LocalDocument } from "./components/DocumentsPage"
@@ -16,7 +24,7 @@ import LogoMark from "./components/LogoMark"
 import {
   type Period,
   PERIODS_NEWEST_FIRST,
-  PERIODS_CHRONOLOGICAL,
+
   financialData,
   getPriorPeriod,
   SAMPLE_NOTICE,
@@ -41,11 +49,6 @@ export interface UserPreferences {
   highContrast: boolean
 }
 
-interface MetricOption {
-  key: Metric
-  label: string
-}
-
 interface NavItem {
   label: string
   icon: IconName
@@ -66,12 +69,6 @@ interface IconProps {
   name: IconName
   size?: number
 }
-
-const metricOptions: MetricOption[] = [
-  { key: "revenue", label: "Revenue" },
-  { key: "income", label: "Net income" },
-  { key: "cashFlow", label: "Cash flow" },
-]
 
 const navItems: NavItem[] = [
   { label: "Overview", icon: "overview", page: "overview" },
@@ -207,7 +204,7 @@ function Sidebar({
     <aside aria-label="Sidebar navigation" className="sidebar-rail-wrap">
       <nav aria-label="Sidebar destinations" className="sidebar surface">
         <div className="sidebar-brand-wrap">
-          <Brand mini />
+          <Brand mini /><strong className="rail-caption">FinSight AI</strong>
         </div>
         <div className="sidebar-links">
           {navItems.map((item) => {
@@ -229,7 +226,15 @@ function Sidebar({
                     : undefined
                 }
               >
-                <Icon name={item.icon} size={18} />
+                {isActive && (
+                  <motion.span
+                    aria-hidden="true"
+                    layoutId="sidebar-nav-indicator"
+                    className="motion-sidebar-indicator"
+                    transition={SPRING}
+                  />
+                )}
+                <Icon name={item.icon} size={18} /><span className="rail-caption">{item.label}</span>
               </Button>
             )
           })}
@@ -241,7 +246,7 @@ function Sidebar({
             data-tooltip="Public site"
             onClick={onLanding}
           >
-            <Icon name="externalLink" size={18} />
+            <Icon name="externalLink" size={18} /><span className="rail-caption">Public site</span>
           </Button>
           <Button
             aria-label="Settings"
@@ -249,7 +254,7 @@ function Sidebar({
             data-tooltip="Settings"
             onClick={(event) => onSettings(event.currentTarget)}
           >
-            <Icon name="settings" size={18} />
+            <Icon name="settings" size={18} /><span className="rail-caption">Settings</span>
           </Button>
         </div>
       </nav>
@@ -297,7 +302,15 @@ function TopBarNav({
                     : undefined
                 }
               >
-                {item.label}
+                <span>{item.label}</span>
+                {isActive && (
+                  <motion.span
+                    aria-hidden="true"
+                    layoutId="topbar-nav-indicator"
+                    className="motion-topbar-indicator"
+                    transition={SPRING}
+                  />
+                )}
               </Button>
             )
           })}
@@ -407,84 +420,94 @@ function MobileDrawer({
     }
   }, [isOpen, onClose])
 
-  if (!isOpen) return null
-
   return (
-    <div className="mobile-drawer-layer">
-      <div
-        className="mobile-drawer-backdrop"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <aside
-        aria-label="Mobile navigation drawer"
-        aria-modal="true"
-        className="mobile-drawer surface"
-        ref={drawerRef}
-        role="dialog"
-      >
-        <div className="mobile-drawer-header">
-          <Brand />
-          <Button
-            aria-label="Close menu"
-            className="close-button"
+    <AnimatePresence>
+      {isOpen && (
+        <div className="mobile-drawer-layer" key="mobile-drawer">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="mobile-drawer-backdrop"
             onClick={onClose}
+            aria-hidden="true"
+          />
+          <motion.aside
+            initial={{ x: "-100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "-100%" }}
+            transition={{ duration: 0.28, ease: EASE_OUT }}
+            aria-label="Mobile navigation drawer"
+            aria-modal="true"
+            className="mobile-drawer surface"
+            ref={drawerRef}
+            role="dialog"
           >
-            <Icon name="close" size={16} />
-          </Button>
-        </div>
-        <nav aria-label="Mobile destinations" className="mobile-drawer-nav">
-          {navItems.map((item) => {
-            const isActive = item.page !== undefined && item.page === activePage
-            const isEnabled = item.page !== undefined
-            return (
+            <div className="mobile-drawer-header">
+              <Brand />
               <Button
-                key={item.label}
-                aria-current={isActive ? "page" : undefined}
-                aria-disabled={!isEnabled}
-                className={`mobile-drawer-link ${isActive ? "active" : ""}`}
-                onClick={
-                  isEnabled
-                    ? () => {
-                        if (!isActive) onNavigate(item.page!)
-                        onClose()
-                      }
-                    : undefined
-                }
+                aria-label="Close menu"
+                className="close-button"
+                onClick={onClose}
               >
-                <Icon name={item.icon} size={18} />
-                <span>{item.label}</span>
-                {!isEnabled && (
-                  <small className="coming-next-badge">Coming next</small>
-                )}
+                <Icon name="close" size={16} />
               </Button>
-            )
-          })}
-        </nav>
-        <div className="mobile-drawer-footer">
-          <Button
-            className="mobile-drawer-link"
-            onClick={() => {
-              onLanding()
-              onClose()
-            }}
-          >
-            <Icon name="externalLink" size={18} />
-            <span>Public site</span>
-          </Button>
-          <Button
-            className="mobile-drawer-link mobile-drawer-settings"
-            onClick={(event) => {
-              onSettings(event.currentTarget)
-              onClose()
-            }}
-          >
-            <Icon name="settings" size={18} />
-            <span>Settings</span>
-          </Button>
+            </div>
+            <nav aria-label="Mobile destinations" className="mobile-drawer-nav">
+              {navItems.map((item) => {
+                const isActive = item.page !== undefined && item.page === activePage
+                const isEnabled = item.page !== undefined
+                return (
+                  <Button
+                    key={item.label}
+                    aria-current={isActive ? "page" : undefined}
+                    aria-disabled={!isEnabled}
+                    className={`mobile-drawer-link ${isActive ? "active" : ""}`}
+                    onClick={
+                      isEnabled
+                        ? () => {
+                            if (!isActive) onNavigate(item.page!)
+                            onClose()
+                          }
+                        : undefined
+                    }
+                  >
+                    <Icon name={item.icon} size={18} />
+                    <span>{item.label}</span>
+                    {!isEnabled && (
+                      <small className="coming-next-badge">Coming next</small>
+                    )}
+                  </Button>
+                )
+              })}
+            </nav>
+            <div className="mobile-drawer-footer">
+              <Button
+                className="mobile-drawer-link"
+                onClick={() => {
+                  onLanding()
+                  onClose()
+                }}
+              >
+                <Icon name="externalLink" size={18} />
+                <span>Public site</span>
+              </Button>
+              <Button
+                className="mobile-drawer-link mobile-drawer-settings"
+                onClick={(event) => {
+                  onSettings(event.currentTarget)
+                  onClose()
+                }}
+              >
+                <Icon name="settings" size={18} />
+                <span>Settings</span>
+              </Button>
+            </div>
+          </motion.aside>
         </div>
-      </aside>
-    </div>
+      )}
+    </AnimatePresence>
   )
 }
 
@@ -503,25 +526,36 @@ function SlidingSelector<T extends string>({
   options: SelectorOption<T>[]
   value: T
 }) {
-  const activeIndex = options.findIndex((option) => option.key === value)
+  const selectorId = useId()
   return (
     <div
       aria-label={ariaLabel}
       className={`segmented ${className}`}
-      role="group"
-      style={{ "--active-index": activeIndex } as CSSProperties}
+      onKeyDown={groupKeys} role="radiogroup"
     >
-      <span className="segment-slider" aria-hidden="true" />
-      {options.map((option) => (
-        <Button
-          aria-pressed={value === option.key}
-          className="segment-button"
-          key={option.key}
-          onClick={() => onChange(option.key)}
-        >
-          {option.label}
-        </Button>
-      ))}
+      {options.map((option) => {
+        const isSelected = value === option.key
+        return (
+          <Button
+            aria-checked={isSelected}
+            tabIndex={isSelected ? 0 : -1}
+            role="radio"
+            className={`segment-button ${isSelected ? "active" : ""}`}
+            key={option.key}
+            onClick={() => onChange(option.key)}
+          >
+            {isSelected && (
+              <motion.span
+                aria-hidden="true"
+                layoutId={`segment-pill-${selectorId}`}
+                className="motion-pill-bg"
+                transition={SPRING}
+              />
+            )}
+            <span className="segment-label">{option.label}</span>
+          </Button>
+        )
+      })}
     </div>
   )
 }
@@ -543,7 +577,8 @@ function Comparison({
       </div>
     )
   }
-  const positive = change >= 0
+  if (change === 0) return <span className="comparison neutral">Unchanged vs {priorPeriod}</span>
+  const positive = change > 0
   return (
     <div
       className={`comparison ${
@@ -556,63 +591,6 @@ function Comparison({
         {Math.abs(change).toFixed(1)}% vs {priorPeriod}
       </span>
     </div>
-  )
-}
-
-function AnimatedNumber({
-  value,
-  isReducedMotion = false,
-}: {
-  value: number
-  isReducedMotion?: boolean
-}) {
-  const [displayValue, setDisplayValue] = useState(value)
-
-  useEffect(() => {
-    const prefersReduced =
-      isReducedMotion ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      document.documentElement.getAttribute("data-motion") === "reduced"
-
-    if (prefersReduced) {
-      setDisplayValue(value)
-      return
-    }
-
-    const duration = 580
-    let animationFrame = 0
-    let startTime: number | null = null
-
-    const animate = (time: number) => {
-      if (startTime === null) startTime = time
-      const progress = Math.min((time - startTime) / duration, 1)
-      const eased = 1 - Math.pow(1 - progress, 3)
-      setDisplayValue(value * eased)
-      if (progress < 1) {
-        animationFrame = window.requestAnimationFrame(animate)
-      } else {
-        setDisplayValue(value)
-      }
-    }
-
-    setDisplayValue(0)
-    animationFrame = window.requestAnimationFrame(animate)
-    return () => window.cancelAnimationFrame(animationFrame)
-  }, [value, isReducedMotion])
-
-  const hasDecimals = !Number.isInteger(value)
-  return (
-    <span
-      aria-label={value.toLocaleString("en-US", {
-        maximumFractionDigits: 2,
-      })}
-      className="animated-number tabular-nums"
-    >
-      {displayValue.toLocaleString("en-US", {
-        minimumFractionDigits: hasDecimals ? 2 : 0,
-        maximumFractionDigits: hasDecimals ? 2 : 0,
-      })}
-    </span>
   )
 }
 
@@ -681,27 +659,9 @@ function FinancialSnapshot({
   return (
     <div className="overview-stats-grid">
       {tiles.map((tile, i) => (
-        <div
-          className={`overview-stat-card ${tile.color} entrance entrance-${i + 1}`}
-          key={tile.label}
-        >
-          <div className="stat-card-top">
-            <span className="stat-card-label">{tile.label}</span>
-            <span className="stat-card-icon-pill" />
-          </div>
-          <div className="stat-card-value tabular-nums">
-            <span className="stat-card-currency">$</span>
-            <AnimatedNumber isReducedMotion={isReducedMotion} value={tile.value} />
-            <span className="stat-card-unit">M</span>
-          </div>
-          <div className="stat-card-footer">
-            <Comparison
-              change={tile.change}
-              neutral={tile.neutral}
-              priorPeriod={priorPeriod}
-            />
-          </div>
-        </div>
+        <MetricTile key={tile.label} label={tile.label} tone={tile.color} index={i}
+          value={tile.value} prefix="$" suffix="M" reducedMotion={isReducedMotion}
+          footer={<Comparison change={tile.change} neutral={tile.neutral} priorPeriod={priorPeriod} />} />
       ))}
     </div>
   )
@@ -722,7 +682,7 @@ function CapitalStructureDonut({ period }: { period: Period }) {
   const circumference = 2 * Math.PI * radius
 
   return (
-    <div className="capital-donut-card surface">
+    <motion.div className="capital-donut-card surface" {...panelEntrance(0.16)}>
       <div className="donut-card-header">
         <h2>How assets are financed</h2>
         <p>Debt, other liabilities & equity · {period}</p>
@@ -740,14 +700,14 @@ function CapitalStructureDonut({ period }: { period: Period }) {
             />
             {(() => {
               let currentOffset = 0
-              return segments.map((seg) => {
+              return segments.map((seg, idx) => {
                 const segPct = Math.min(1, seg.value / totalAssets)
                 const strokeDash = segPct * circumference
                 const dashArray = `${strokeDash} ${circumference - strokeDash}`
                 const dashOffset = -currentOffset
                 currentOffset += strokeDash
                 return (
-                  <circle
+                  <motion.circle
                     key={seg.label}
                     cx="80"
                     cy="80"
@@ -755,7 +715,9 @@ function CapitalStructureDonut({ period }: { period: Period }) {
                     fill="none"
                     stroke={seg.stroke}
                     strokeWidth="12"
-                    strokeDasharray={dashArray}
+                    initial={{ strokeDasharray: `0 ${circumference}` }}
+                    animate={{ strokeDasharray: dashArray }}
+                    transition={{ duration: 0.7, delay: 0.12 + idx * 0.08, ease: EASE_OUT }}
                     strokeDashoffset={dashOffset}
                     strokeLinecap="butt"
                     className="donut-arc"
@@ -764,6 +726,9 @@ function CapitalStructureDonut({ period }: { period: Period }) {
                 )
               })
             })()}
+            <g aria-hidden="true" stroke="var(--text-muted)" strokeWidth="1">
+              {Array.from({length:20},(_,i)=><line key={i} x1="80" x2="80" y1={i%5===0?10:13} y2="17" transform={`rotate(${i*18} 80 80)`}/>)}
+            </g>
             <text x="80" y="76" textAnchor="middle" className="donut-center-value tabular-nums">
               ${totalAssets}M
             </text>
@@ -786,396 +751,11 @@ function CapitalStructureDonut({ period }: { period: Period }) {
           ))}
         </div>
       </div>
-    </div>
+    </motion.div>
   )
 }
 
 /* ─── Performance Chart (Year comparison or 5-Year Trend) ────────────────────── */
-
-type ChartTooltip = {
-  left: number
-  top: number
-  title: string
-  value: string
-} | null
-
-type ChartMode = "comparison" | "trend"
-
-function PerformanceChart({
-  metric,
-  onMetric,
-  period,
-}: {
-  metric: Metric
-  onMetric: (metric: Metric) => void
-  period: Period
-}) {
-  const [tooltip, setTooltip] = useState<ChartTooltip>(null)
-  const [chartMode, setChartMode] = useState<ChartMode>("comparison")
-
-  const current = financialData[period]
-  const priorPeriod = getPriorPeriod(period)
-  const prior = priorPeriod ? financialData[priorPeriod] : undefined
-
-  let chartBars: {
-    year: Period
-    value: number
-    isCurrent: boolean
-    label: string
-  }[] = []
-
-  if (chartMode === "comparison") {
-    // Selected year on LEFT, preceding year on RIGHT
-    if (priorPeriod && prior) {
-      chartBars = [
-        {
-          year: period,
-          value: current[metric],
-          isCurrent: true,
-          label: `${period} (Selected)`,
-        },
-        {
-          year: priorPeriod,
-          value: prior[metric],
-          isCurrent: false,
-          label: `${priorPeriod} (Prior year)`,
-        },
-      ]
-    } else {
-      chartBars = [
-        {
-          year: period,
-          value: current[metric],
-          isCurrent: true,
-          label: `${period} (Selected)`,
-        },
-      ]
-    }
-  } else {
-    // 5-Year Trend: Chronological order FY2020 through FY2024
-    chartBars = PERIODS_CHRONOLOGICAL.map((p) => ({
-      year: p,
-      value: financialData[p][metric],
-      isCurrent: p === period,
-      label: p === period ? `${p} (Selected)` : p,
-    }))
-  }
-
-  const selectedLabel =
-    metricOptions.find((item) => item.key === metric)?.label ?? ""
-  const chartMax =
-    Math.ceil(Math.max(...chartBars.map((item) => item.value)) / 100) * 100 ||
-    100
-  const baseline = 156
-  const chartHeight = 112
-  const ticks = [0, chartMax / 2, chartMax]
-
-  const showTooltip = (
-    item: typeof chartBars[number],
-    x: number,
-    y: number,
-  ) => {
-    setTooltip({
-      left: (x / 560) * 100,
-      top: (y / 190) * 100,
-      title: `${item.year} · ${selectedLabel}`,
-      value: `$${item.value.toLocaleString("en-US", { maximumFractionDigits: 2 })}M`,
-    })
-  }
-
-  const renderChartBars = () => {
-    if (chartMode === "comparison") {
-      if (chartBars.length === 2) {
-        const xPositions = [190, 390]
-        return chartBars.map((item, index) => {
-          const x = xPositions[index]
-          const height = (item.value / chartMax) * chartHeight
-          const y = baseline - height
-          const barClass = item.isCurrent ? "bar-current" : "bar-prior"
-          return (
-            <g
-              className={`chart-series series-${
-                item.isCurrent ? "current" : "prior"
-              }`}
-              key={`${metric}-${item.year}`}
-            >
-              <rect
-                aria-label={`${item.year} ${selectedLabel}: ${item.value} million dollars`}
-                className={`performance-bar ${barClass}`}
-                height={height}
-                onBlur={() => setTooltip(null)}
-                onFocus={() => showTooltip(item, x, y)}
-                onMouseEnter={() => showTooltip(item, x, y)}
-                onMouseLeave={() => setTooltip(null)}
-                rx="14"
-                tabIndex={0}
-                width="82"
-                x={x - 41}
-                y={y}
-              />
-              {item.isCurrent && (
-                <g className="floating-active-badge">
-                  <rect
-                    className="floating-badge-bg"
-                    height="22"
-                    rx="11"
-                    width="84"
-                    x={x - 42}
-                    y={y - 32}
-                  />
-                  <text
-                    className="floating-badge-text tabular-nums"
-                    textAnchor="middle"
-                    x={x}
-                    y={y - 17}
-                  >
-                    ${item.value.toLocaleString("en-US", { maximumFractionDigits: 1 })}M
-                  </text>
-                </g>
-              )}
-              {!item.isCurrent && (
-                <text
-                  className="bar-value tabular-nums"
-                  textAnchor="middle"
-                  x={x}
-                  y={y - 8}
-                >
-                  $
-                  {item.value.toLocaleString("en-US", {
-                    maximumFractionDigits: 1,
-                  })}
-                  M
-                </text>
-              )}
-              <text className="year-text" textAnchor="middle" x={x} y={180}>
-                {item.year}
-              </text>
-            </g>
-          )
-        })
-      }
-
-      // FY2020 single bar on left, unavailable placeholder on right
-      const item = chartBars[0]
-      const x = 190
-      const height = (item.value / chartMax) * chartHeight
-      const y = baseline - height
-      return (
-        <>
-          <g
-            className="chart-series series-current"
-            key={`${metric}-${item.year}`}
-          >
-            <rect
-              aria-label={`${item.year} ${selectedLabel}: ${item.value} million dollars`}
-              className="performance-bar bar-current"
-              height={height}
-              onBlur={() => setTooltip(null)}
-              onFocus={() => showTooltip(item, x, y)}
-              onMouseEnter={() => showTooltip(item, x, y)}
-              onMouseLeave={() => setTooltip(null)}
-              rx="12"
-              tabIndex={0}
-              width="82"
-              x={x - 41}
-              y={y}
-            />
-            <text
-              className="bar-value tabular-nums"
-              textAnchor="middle"
-              x={x}
-              y={y - 8}
-            >
-              $
-              {item.value.toLocaleString("en-US", { maximumFractionDigits: 2 })}
-              M
-            </text>
-            <text className="year-text" textAnchor="middle" x={x} y={180}>
-              {item.year}
-            </text>
-          </g>
-          <g
-            className="chart-series series-prior-unavailable"
-            key="unavailable-prior"
-          >
-            <rect
-              className="unavailable-bar-placeholder"
-              height="85"
-              rx="12"
-              strokeDasharray="4 4"
-              width="82"
-              x="349"
-              y="71"
-            />
-            <text className="axis-text" textAnchor="middle" x="390" y="112">
-              Prior year (FY2019)
-            </text>
-            <text
-              className="axis-text muted"
-              textAnchor="middle"
-              x="390"
-              y="128"
-            >
-              Data unavailable
-            </text>
-            <text
-              className="year-text muted"
-              textAnchor="middle"
-              x="390"
-              y="180"
-            >
-              FY2019
-            </text>
-          </g>
-        </>
-      )
-    }
-
-    // 5-Year Trend
-    const xPositions = [110, 200, 290, 380, 470]
-    return chartBars.map((item, index) => {
-      const x = xPositions[index]
-      const height = (item.value / chartMax) * chartHeight
-      const y = baseline - height
-      const barClass = item.isCurrent ? "bar-current" : "bar-prior"
-      return (
-        <g
-          className={`chart-series series-${
-            item.isCurrent ? "current" : "prior"
-          }`}
-          key={`${metric}-${item.year}`}
-        >
-          <rect
-            aria-label={`${item.year} ${selectedLabel}: ${item.value} million dollars`}
-            className={`performance-bar ${barClass}`}
-            height={height}
-            onBlur={() => setTooltip(null)}
-            onFocus={() => showTooltip(item, x, y)}
-            onMouseEnter={() => showTooltip(item, x, y)}
-            onMouseLeave={() => setTooltip(null)}
-            rx="12"
-            tabIndex={0}
-            width="54"
-            x={x - 27}
-            y={y}
-          />
-          {item.isCurrent && (
-            <g className="floating-active-badge">
-              <rect
-                className="floating-badge-bg"
-                height="22"
-                rx="11"
-                width="72"
-                x={x - 36}
-                y={y - 32}
-              />
-              <text
-                className="floating-badge-text tabular-nums"
-                textAnchor="middle"
-                x={x}
-                y={y - 17}
-              >
-                ${item.value.toLocaleString("en-US", { maximumFractionDigits: 1 })}M
-              </text>
-            </g>
-          )}
-          {!item.isCurrent && (
-            <text
-              className="bar-value tabular-nums"
-              textAnchor="middle"
-              x={x}
-              y={y - 8}
-            >
-              ${item.value.toLocaleString("en-US", { maximumFractionDigits: 1 })}M
-            </text>
-          )}
-          <text className="year-text" textAnchor="middle" x={x} y={180}>
-            {item.year}
-          </text>
-        </g>
-      )
-    })
-  }
-
-  return (
-    <div className="perf-panel surface">
-      <div className="panel-header">
-        <div>
-          <h2>Financial performance</h2>
-          <p>
-            {chartMode === "comparison"
-              ? `Year comparison: ${period} on LEFT${
-                  priorPeriod
-                    ? `, ${priorPeriod} on RIGHT`
-                    : " (baseline observation)"
-                }`
-              : "5-year trend (FY2020–FY2024): Chronological order · Zero baseline"}
-          </p>
-        </div>
-        <div className="chart-header-actions">
-          <SlidingSelector
-            ariaLabel="Chart view mode"
-            className="chart-mode-selector floating-pill-selector"
-            onChange={setChartMode}
-            options={[
-              { key: "comparison", label: "Year comparison" },
-              { key: "trend", label: "5-year trend" },
-            ]}
-            value={chartMode}
-          />
-          <SlidingSelector
-            ariaLabel="Performance metric"
-            className="metric-selector floating-pill-selector"
-            onChange={onMetric}
-            options={metricOptions}
-            value={metric}
-          />
-        </div>
-      </div>
-      <div className="performance-chart" data-metric={metric}>
-        <svg
-          aria-label={`${selectedLabel} chart (${
-            chartMode === "comparison" ? "Year comparison" : "5-year trend"
-          }): ${chartBars.map((b) => `${b.year} $${b.value}M`).join(", ")}`}
-          key={[metric, period, chartMode].join("-")}
-              ref={revealChartWhenVisible}
-              className="chart-svg"
-          role="img"
-          viewBox="0 0 560 190"
-        >
-          {ticks.map((tick) => {
-            const y = baseline - (tick / chartMax) * chartHeight
-            return (
-              <g key={tick}>
-                <line className="grid-line" x1="62" x2="520" y1={y} y2={y} />
-                <text
-                  className="axis-text tabular-nums"
-                  textAnchor="end"
-                  x="50"
-                  y={y + 4}
-                >
-                  ${tick}M
-                </text>
-              </g>
-            )
-          })}
-
-          {renderChartBars()}
-        </svg>
-        {tooltip && (
-          <div
-            className="chart-tooltip"
-            role="tooltip"
-            style={{ left: `${tooltip.left}%`, top: `${tooltip.top}%` }}
-          >
-            <span>{tooltip.title}</span>
-            <strong>{tooltip.value}</strong>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
 
 /* ─── Financial Indicators (Lower Left) ──────────────────────────────────────── */
 
@@ -1321,35 +901,12 @@ function SettingsPanel({
 }: SettingsPanelProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("appearance")
   const [showResetConfirm, setShowResetConfirm] = useState(false)
-  const panelRef = useRef<HTMLElement>(null)
-
+  const panelRef = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    const panel = panelRef.current
-    if (!panel) return
-    const focusable = panel.querySelectorAll<HTMLElement>(
-      "button:not([disabled]), [tabindex='0']",
-    )
-    focusable[0]?.focus()
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault()
-        onClose()
-        return
-      }
-      if (event.key !== "Tab" || focusable.length === 0) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    panel.addEventListener("keydown", handleKeyDown)
-    return () => panel.removeEventListener("keydown", handleKeyDown)
-  }, [onClose, activeTab])
+    const panel=panelRef.current
+    panel?.showModal()
+    return ()=>panel?.close()
+  }, [])
 
   const appearanceOptions: {
     key: Appearance
@@ -1433,8 +990,22 @@ function SettingsPanel({
 
   return (
     <div className="settings-layer">
-      <div className="settings-backdrop" onClick={onClose} aria-hidden="true" />
-      <aside
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+        className="settings-backdrop"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <motion.dialog
+        initial={{ opacity: 0, x: 24, scale: 0.98 }}
+        animate={{ opacity: 1, x: 0, scale: 1 }}
+        exit={{ opacity: 0, x: 24, scale: 0.98 }}
+        transition={{ duration: 0.28, ease: EASE_OUT }}
+        onClick={event=>{if(event.target!==event.currentTarget)return;const box=event.currentTarget.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)onClose()}}
+        onCancel={event=>{event.preventDefault();onClose()}}
         aria-labelledby="settings-title"
         aria-modal="true"
         className="settings-panel surface"
@@ -1456,60 +1027,57 @@ function SettingsPanel({
         </div>
 
         {/* Tab Navigation */}
-        <div className="settings-tabs-nav" role="tablist" aria-label="Settings categories">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "appearance"}
-            className={`settings-tab-btn ${activeTab === "appearance" ? "active" : ""}`}
-            onClick={() => setActiveTab("appearance")}
-          >
-            Appearance
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "accessibility"}
-            className={`settings-tab-btn ${activeTab === "accessibility" ? "active" : ""}`}
-            onClick={() => setActiveTab("accessibility")}
-          >
-            Accessibility
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "data"}
-            className={`settings-tab-btn ${activeTab === "data" ? "active" : ""}`}
-            onClick={() => setActiveTab("data")}
-          >
-            Data & Privacy
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "about"}
-            className={`settings-tab-btn ${activeTab === "about" ? "active" : ""}`}
-            onClick={() => setActiveTab("about")}
-          >
-            About
-          </button>
+        <div className="settings-tabs-nav" onKeyDown={groupKeys} role="tablist" aria-label="Settings categories">
+          {(
+            [
+              ["appearance", "Appearance"],
+              ["accessibility", "Accessibility"],
+              ["data", "Data & Privacy"],
+              ["about", "About"],
+            ] as const
+          ).map(([tabKey, tabLabel]) => {
+            const active = activeTab === tabKey
+            return (
+              <button
+                key={tabKey}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                className={`settings-tab-btn ${active ? "active" : ""}`}
+                onClick={() => setActiveTab(tabKey)}
+              >
+                <span>{tabLabel}</span>
+                {active && (
+                  <motion.span
+                    aria-hidden="true"
+                    layoutId="settings-tab-underline"
+                    className="motion-tab-underline"
+                    transition={SPRING}
+                  />
+                )}
+              </button>
+            )
+          })}
         </div>
 
-        {/* TAB 1: APPEARANCE */}
-        {activeTab === "appearance" && (
-          <div className="settings-tab-content">
-            {/* Theme */}
-            <div className="settings-section">
+        <AnimatePresence mode="wait">
+          <motion.div key={activeTab} {...tabTransition} className="settings-tab-content">
+            {/* TAB 1: APPEARANCE */}
+            {activeTab === "appearance" && (
+              <>
+                {/* Theme */}
+                <div className="settings-section">
               <h3>Theme</h3>
               <p>Choose the interface theme for this browser.</p>
               <div
                 aria-label="Theme preference"
                 className="appearance-options"
-                role="radiogroup"
+                onKeyDown={groupKeys} role="radiogroup"
               >
                 {appearanceOptions.map((option) => (
                   <Button
-                    aria-checked={preferences.appearance === option.key}
+                    aria-checked={preferences.appearance === option.key} tabIndex={preferences.appearance === option.key ? 0 : -1}
                     className={`appearance-option ${
                       preferences.appearance === option.key ? "selected" : ""
                     }`}
@@ -1539,11 +1107,11 @@ function SettingsPanel({
               <div
                 aria-label="Navigation position"
                 className="appearance-options"
-                role="radiogroup"
+                onKeyDown={groupKeys} role="radiogroup"
               >
                 {layoutOptions.map((option) => (
                   <Button
-                    aria-checked={preferences.navLayout === option.key}
+                    aria-checked={preferences.navLayout === option.key} tabIndex={preferences.navLayout === option.key ? 0 : -1}
                     className={`appearance-option ${
                       preferences.navLayout === option.key ? "selected" : ""
                     }`}
@@ -1573,11 +1141,11 @@ function SettingsPanel({
               <div
                 aria-label="Interface density"
                 className="appearance-options"
-                role="radiogroup"
+                onKeyDown={groupKeys} role="radiogroup"
               >
                 {densityOptions.map((option) => (
                   <Button
-                    aria-checked={preferences.density === option.key}
+                    aria-checked={preferences.density === option.key} tabIndex={preferences.density === option.key ? 0 : -1}
                     className={`appearance-option ${
                       preferences.density === option.key ? "selected" : ""
                     }`}
@@ -1604,11 +1172,11 @@ function SettingsPanel({
               <div
                 aria-label="Text size"
                 className="appearance-options"
-                role="radiogroup"
+                onKeyDown={groupKeys} role="radiogroup"
               >
                 {textSizeOptions.map((option) => (
                   <Button
-                    aria-checked={preferences.textSize === option.key}
+                    aria-checked={preferences.textSize === option.key} tabIndex={preferences.textSize === option.key ? 0 : -1}
                     className={`appearance-option ${
                       preferences.textSize === option.key ? "selected" : ""
                     }`}
@@ -1627,12 +1195,12 @@ function SettingsPanel({
                 ))}
               </div>
             </div>
-          </div>
+          </>
         )}
 
         {/* TAB 2: ACCESSIBILITY */}
         {activeTab === "accessibility" && (
-          <div className="settings-tab-content">
+          <>
             <div className="settings-section">
               <h3>Motion & Display Comfort</h3>
               <p>Fine-tune motion dynamics, glass transparency, and contrast.</p>
@@ -1719,12 +1287,12 @@ function SettingsPanel({
                 </button>
               </div>
             </div>
-          </div>
+          </>
         )}
 
         {/* TAB 3: DATA & PRIVACY */}
         {activeTab === "data" && (
-          <div className="settings-tab-content">
+          <>
             <div className="settings-section">
               <h3>Storage & Privacy</h3>
               <p>Understand how FinSight AI stores configuration and handles financial files.</p>
@@ -1783,12 +1351,12 @@ function SettingsPanel({
                 )}
               </div>
             </div>
-          </div>
+          </>
         )}
 
         {/* TAB 4: ABOUT */}
         {activeTab === "about" && (
-          <div className="settings-tab-content">
+          <>
             <div className="settings-section">
               <h3>FinSight AI · Glass Ledger</h3>
               <p>Financial document intelligence and interactive ratio verification prototype.</p>
@@ -1796,14 +1364,14 @@ function SettingsPanel({
               <div className="settings-info-card">
                 <strong>Fictional Benchmark Dataset</strong>
                 <p>
-                  All figures, charts, and ratios in this prototype reflect the fictional 5-year Northstar Manufacturing Corp dataset (FY2020–FY2024). They are not derived from your uploaded files.
+                  The workspace starts with the Northstar sample. A PDF with extracted table rows becomes the active data source.
                 </p>
               </div>
 
               <div className="settings-info-card">
                 <strong>Prototype Scope vs Production Roadmap</strong>
                 <p>
-                  This client-side prototype demonstrates UI ergonomics, liquid-glass materials, accessible multi-year statements, deterministic ratio cross-checks, and document processing simulation. Production deployment connects to private OCR and audited LLM extractors.
+                  This client-side prototype demonstrates UI ergonomics, liquid-glass materials, accessible multi-year statements, deterministic ratio cross-checks, and local PDF text and table extraction. Use the workspace data selector to revisit a report or the sample.
                 </p>
               </div>
 
@@ -1820,11 +1388,13 @@ function SettingsPanel({
                 </Button>
               </div>
             </div>
-          </div>
+          </>
         )}
+          </motion.div>
+        </AnimatePresence>
 
         <p className="settings-footnote">FinSight AI · Glass Ledger Prototype</p>
-      </aside>
+      </motion.dialog>
     </div>
   )
 }
@@ -1934,8 +1504,12 @@ export default function App() {
 
   // Document list state kept in shared state above page
   const [documents, setDocuments] = useState<LocalDocument[]>([])
-  const [activeSimId, setActiveSimId] = useState<string | null>(null)
-  const simIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [chosenSource, setChosenSource] = useState<string | null>(null)
+  const readyReports = documents.filter(doc => doc.pages?.some(page => page.rows.length > 0))
+  const activeReport = chosenSource === "sample" ? undefined :
+    readyReports.find(doc => doc.id === chosenSource) ?? readyReports[0]
+  const latestUpload = useRef<string | null>(null)
+  const readers = useRef(new Map<string, AbortController>())
 
   useEffect(() => {
     const syncRoute = () => {
@@ -1944,7 +1518,15 @@ export default function App() {
       const year = query.get("year") as Period
       if (PERIODS_NEWEST_FIRST.includes(year)) setPeriod(year)
       setRoute(getRouteFromHash())
-      window.scrollTo({ top: 0, behavior: "auto" })
+      const metricParam = query.get("metric")
+      if (metricParam === "income" || metricParam === "cashFlow" || metricParam === "revenue") setMetric(metricParam)
+      if (window.location.hash.startsWith("#/")) {
+        window.scrollTo({ top: 0, behavior: "auto" })
+        if (!query.get("focus") || getRouteFromHash() !== "analysis") requestAnimationFrame(() => {
+          const heading=document.querySelector<HTMLElement>("main h1")
+          if (heading) {heading.tabIndex=-1;heading.focus({preventScroll:true})}
+        })
+      }
     }
     syncRoute()
     window.addEventListener("hashchange", syncRoute)
@@ -2000,36 +1582,13 @@ export default function App() {
     return () => document.body.classList.remove("panel-open")
   }, [settingsOpen])
 
-  // Clean up simulation timer on unmount
   useEffect(() => {
-    return () => {
-      if (simIntervalRef.current) {
-        clearInterval(simIntervalRef.current)
-        simIntervalRef.current = null
-      }
-    }
+    const active = readers.current
+    return () => { for (const reader of active.values()) reader.abort() }
   }, [])
 
-  // When leaving Documents page, safely cancel active simulation and reset entry to "idle" ("Selected locally")
-  useEffect(() => {
-    if (route !== "documents" && activeSimId) {
-      if (simIntervalRef.current) {
-        clearInterval(simIntervalRef.current)
-        simIntervalRef.current = null
-      }
-      setDocuments((prev) =>
-        prev.map((doc) =>
-          doc.id === activeSimId
-            ? { ...doc, status: "idle", progress: 0 }
-            : doc,
-        ),
-      )
-      setActiveSimId(null)
-    }
-  }, [route, activeSimId])
-
   const navigate = (destination: AppRoute) => {
-    const nextHash = destination === "landing" ? "#/" : `#/${destination}`
+    const nextHash = destination === "landing" ? "#/" : `#/${destination}?year=${period}&metric=${metric}`
     if (window.location.hash === nextHash) {
       setRoute(destination)
       window.scrollTo({ top: 0, behavior: "smooth" })
@@ -2037,6 +1596,18 @@ export default function App() {
     }
     window.location.hash = nextHash
   }
+
+  function updateSelection(year:Period, nextMetric:Metric) {
+    const [path,search]=window.location.hash.split("?")
+    const params=new URLSearchParams(search)
+    params.set("year",year)
+    params.set("metric",nextMetric)
+    history.replaceState(null,"",path+"?"+params)
+    setPeriod(year)
+    setMetric(nextMetric)
+  }
+  const selectYear=(year:Period)=>updateSelection(year,metric)
+  const selectMetric=(value:Metric)=>updateSelection(period,value)
 
   const handleUpdatePreferences = (updates: Partial<UserPreferences>) => {
     setPreferences((prev) => ({ ...prev, ...updates }))
@@ -2074,72 +1645,34 @@ export default function App() {
       name: file.name,
       size: file.size,
       addedAt: new Date(),
-      status: "idle",
+      status: "reading",
       progress: 0,
     }
 
     setDocuments((prev) => [newDoc, ...prev])
+    latestUpload.current = newDoc.id
+    const controller = new AbortController()
+    readers.current.set(newDoc.id, controller)
+    const update = (patch: Partial<LocalDocument>) => {
+      if (!controller.signal.aborted) {
+        setDocuments(prev => prev.map(doc => doc.id === newDoc.id ? { ...doc, ...patch } : doc))
+      }
+    }
+    void readReport(file, controller.signal, progress => update({ progress }))
+      .then(pages => {
+        update({ status: "done", pages })
+        if (!controller.signal.aborted && latestUpload.current === newDoc.id && pages.some(page => page.rows.length)) setChosenSource(newDoc.id)
+      })
+      .catch(error => update({ status: "error", error: error?.name === "PasswordException"
+        ? "This PDF requires a password. Choose an unlocked copy."
+        : "This PDF could not be read. Try opening it in a PDF reader and exporting a fresh copy." }))
+      .finally(() => readers.current.delete(newDoc.id))
     return { ok: true }
   }
 
   const handleRemoveDocument = (id: string) => {
-    if (activeSimId === id) {
-      if (simIntervalRef.current) {
-        clearInterval(simIntervalRef.current)
-        simIntervalRef.current = null
-      }
-      setActiveSimId(null)
-    }
-    setDocuments((prev) => prev.filter((d) => d.id !== id))
-  }
-
-  const handleStartSim = (id: string) => {
-    if (activeSimId) return // Allow only one simulation at a time
-    setActiveSimId(id)
-    setDocuments((prev) =>
-      prev.map((d) =>
-        d.id === id ? { ...d, status: "simulating", progress: 0 } : d,
-      ),
-    )
-
-    const STEPS = 12
-    const INTERVAL = 380
-    let step = 0
-
-    simIntervalRef.current = setInterval(() => {
-      step++
-      const pct = Math.round((step / STEPS) * 100)
-      setDocuments((prev) =>
-        prev.map((d) => (d.id === id ? { ...d, progress: pct } : d)),
-      )
-      if (step >= STEPS) {
-        if (simIntervalRef.current) {
-          clearInterval(simIntervalRef.current)
-          simIntervalRef.current = null
-        }
-        setActiveSimId(null)
-        setDocuments((prev) =>
-          prev.map((d) =>
-            d.id === id ? { ...d, status: "done", progress: 100 } : d,
-          ),
-        )
-      }
-    }, INTERVAL)
-  }
-
-  const handleCancelSim = (id: string) => {
-    if (activeSimId === id) {
-      if (simIntervalRef.current) {
-        clearInterval(simIntervalRef.current)
-        simIntervalRef.current = null
-      }
-      setActiveSimId(null)
-      setDocuments((prev) =>
-        prev.map((d) =>
-          d.id === id ? { ...d, status: "idle", progress: 0 } : d,
-        ),
-      )
-    }
+    readers.current.get(id)?.abort()
+    setDocuments(prev => prev.filter(doc => doc.id !== id))
   }
 
   const current = financialData[period]
@@ -2150,16 +1683,17 @@ export default function App() {
   const hasComparison = Boolean(previous)
 
   if (route === "landing") {
-    return <LandingPage onExplore={() => navigate("overview")} isReducedMotion={effectiveReducedMotion} />
+    return <LandingPage onExplore={() => { latestUpload.current = null; setChosenSource("sample"); navigate("overview") }} onUpload={() => navigate("documents")} isReducedMotion={effectiveReducedMotion} />
   }
 
   return (
+    <MotionConfig reducedMotion={effectiveReducedMotion ? "always" : "user"}>
     <div
       className={`app-shell ${
         preferences.navLayout === "sidebar" ? "layout-sidebar" : "layout-topbar"
       }`}
     >
-      <a href="#main-content" className="skip-link">
+      <a href="#main-content" className="skip-link" onClick={event => {event.preventDefault(); document.getElementById("main-content")?.focus()}}>
         Skip to main content
       </a>
 
@@ -2200,150 +1734,170 @@ export default function App() {
           onSettings={openSettings}
         />
 
-        <main id="main-content" className="page-content">
-          {activePage === "documents" ? (
-            <DocumentsPage
-              activeSimId={activeSimId}
-              documents={documents}
-              onAddDocument={handleAddDocument}
-              onBack={() => navigate("overview")}
-              onCancelSim={handleCancelSim}
-              onRemoveDocument={handleRemoveDocument}
-              onStartSim={handleStartSim}
-            />
-          ) : activePage === "analysis" ? (
-            <AnalysisPage
-              focus={destinationFocus} chartMetric={metric} setChartMetric={setMetric}
-              onNavigate={navigate}
-              onPeriodChange={setPeriod}
-              selectedPeriod={period}
-            />
-          ) : activePage === "risks" ? (
-            <RisksPage
-              metric={metric} focus={destinationFocus}
-              onNavigate={navigate}
-              onPeriodChange={setPeriod}
-              selectedPeriod={period}
-            />
-          ) : activePage === "assistant" ? (
-            <AssistantPage />
-          ) : (
-            <>
-              <div className="page-heading-row entrance entrance-1">
-                <div>
-                  <h1>Overview</h1>
-                  <p>Northstar Manufacturing · USD millions</p>
-                </div>
-                <div className="heading-controls">
-                  <SlidingSelector
-                    ariaLabel="Reporting period"
-                    className="period-selector floating-pill-selector"
-                    onChange={setPeriod}
-                    options={PERIODS_NEWEST_FIRST.map((p) => ({
-                      key: p,
-                      label: p,
-                    }))}
-                    value={period}
-                  />
-                  <span className="sample-badge">Sample data</span>
-                </div>
-              </div>
-              <nav
-                aria-label="Explore financial workspace"
-                className="overview-paths entrance entrance-1"
-              >
-                <span>Continue exploring</span>
-                <Button onClick={() => navigate("analysis")}>
-                  Financial analysis <Icon name="externalLink" size={13} />
-                </Button>
-                <Button onClick={() => navigate("risks")}>
-                  Risk indicators <Icon name="externalLink" size={13} />
-                </Button>
-                <Button onClick={() => navigate("documents")}>
-                  Documents <Icon name="externalLink" size={13} />
-                </Button>
-              </nav>
-
-              {/* Top Row: 4 Metric Cards Across */}
-              <div className="entrance entrance-2">
-                <FinancialSnapshot
-                  comparison={comparison}
-                  current={current}
-                  hasComparison={hasComparison}
-                  isReducedMotion={effectiveReducedMotion}
-                  period={period}
-                  priorPeriod={priorPeriod}
+        <main id="main-content" tabIndex={-1} className="page-content">
+          <div className="workspace-toolbar">
+          {readyReports.length === 0 && <span className="workspace-source-note"><Icon name="document" size={15} />Northstar sample</span>}
+          {readyReports.length > 0 && <label className="report-source">Workspace data
+            <select value={activeReport?.id ?? "sample"} onChange={event => { latestUpload.current = null; setChosenSource(event.target.value) }}>
+              {readyReports.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}
+              <option value="sample">Northstar sample dataset</option>
+            </select>
+          </label>}
+          <div className="workspace-tools">
+            {!activeReport && <WorkspaceSearch period={period} />}
+            {activePage !== "documents" && <button type="button" className="button report-action" onClick={() => navigate("documents")}><Icon name="document" size={15} />Add PDF</button>}
+          </div>
+          </div>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeReport?.pages && activePage !== "documents" ? `report-${activeReport.id}-${activePage}` : activePage}
+              {...pageTransition}
+            >
+              {activePage === "documents" ? (
+                <DocumentsPage
+                  onViewReport={id => { latestUpload.current = null; setChosenSource(id); navigate("overview") }}
+                  documents={documents}
+                  onAddDocument={handleAddDocument}
+                  onBack={() => navigate("overview")}
+                  onRemoveDocument={handleRemoveDocument}
                 />
-              </div>
-
-              {previous && (
-                <aside className="annual-brief" aria-label="Annual performance summary">
-                  <strong>{period} performance</strong>
-                  <p>Revenue {current.revenue >= previous.revenue ? "rose" : "fell"} {Math.abs(comparison(current.revenue, previous.revenue)).toFixed(1)}% from {priorPeriod}.
-                    {" "}Net profit margin {current.margin === previous.margin ? "held at" : current.margin > previous.margin ? "increased to" : "declined to"} {current.margin.toFixed(1)}%, with operating cash flow of ${current.cashFlow}M.</p>
-                </aside>
-              )}
-
-              {/* Main Content: Performance Trajectory + Capital Structure Donut */}
-              <div className="overview-main-grid entrance entrance-2">
-                <div className="overview-chart-col">
-                  <PerformanceChart
-                    metric={metric}
-                    onMetric={setMetric}
-                    period={period}
-                  />
-                </div>
-                <div className="overview-side-col">
-                  <CapitalStructureDonut period={period} />
-                </div>
-              </div>
-
-              {/* Lower Row: Financial Indicators & Sample Documents */}
-              <div className="lower-row entrance entrance-3">
-                <FinancialIndicators period={period} />
-                <SampleDocuments onNavigate={navigate} />
-              </div>
-
-              {/* Expandable About this Dataset Section */}
-              <div className="overview-about-data surface entrance entrance-3">
-                <button
-                  type="button"
-                  className="about-data-toggle"
-                  onClick={() => setAboutDataOpen((prev) => !prev)}
-                  aria-expanded={aboutDataOpen}
-                >
-                  <span>About Northstar Manufacturing benchmark dataset</span>
-                  <Icon name={aboutDataOpen ? "arrowUp" : "arrowDown"} size={14} />
-                </button>
-                {aboutDataOpen && (
-                  <div className="about-data-body">
-                    <p>
-                      FinSight AI is currently populated with a curated 5-year benchmark dataset (FY2020–FY2024) representing Northstar Manufacturing Corp.
-                    </p>
-                    <ul>
-                      <li><strong>Scope:</strong> Multi-year financial statements including Income Statement, Balance Sheet, and Cash Flow metrics.</li>
-                      <li><strong>Fictional Baseline:</strong> All figures are strictly illustrative and not extracted from your uploaded documents.</li>
-                      <li><strong>Methodology:</strong> Standardized GAAP formulations for Growth, Profitability, Liquidity, and Solvency ratios with real-time discrepancy verification.</li>
-                    </ul>
+              ) : activeReport?.pages ? (
+                <UploadedWorkspace onAnalysis={() => navigate("analysis")} key={activeReport.id} name={activeReport.name} pages={activeReport.pages} view={activePage} />
+              ) : activePage === "analysis" ? (
+                <AnalysisPage
+                  focus={destinationFocus} chartMetric={metric} setChartMetric={selectMetric}
+                  onNavigate={navigate}
+                  onPeriodChange={selectYear}
+                  selectedPeriod={period}
+                />
+              ) : activePage === "risks" ? (
+                <RisksPage
+                  metric={metric} focus={destinationFocus}
+                  onNavigate={navigate}
+                  onPeriodChange={selectYear}
+                  selectedPeriod={period}
+                />
+              ) : activePage === "assistant" ? (
+                <AssistantPage period={period} />
+              ) : (
+                <>
+                  <div className="page-heading-row">
+                    <div>
+                      <h1>Overview</h1>
+                      <p>Northstar Manufacturing · USD millions</p>
+                    </div>
+                    <div className="heading-controls">
+                      <SlidingSelector
+                        ariaLabel="Reporting period"
+                        className="period-selector floating-pill-selector"
+                        onChange={selectYear}
+                        options={PERIODS_NEWEST_FIRST.map((p) => ({
+                          key: p,
+                          label: p,
+                        }))}
+                        value={period}
+                      />
+                      <span className="sample-badge">Sample data</span>
+                    </div>
                   </div>
-                )}
-              </div>
-            </>
-          )}
+
+
+                  {/* Top Row: 4 Metric Cards Across */}
+                  <div>
+                    <FinancialSnapshot
+                      comparison={comparison}
+                      current={current}
+                      hasComparison={hasComparison}
+                      isReducedMotion={effectiveReducedMotion}
+                      period={period}
+                      priorPeriod={priorPeriod}
+                    />
+                  </div>
+
+                  {previous && (
+                    <motion.aside className="annual-brief" aria-label="Annual performance summary" {...panelEntrance(0.08)}>
+                      <strong>{period} performance</strong>
+                      <p>Revenue {current.revenue >= previous.revenue ? "rose" : "fell"} {Math.abs(comparison(current.revenue, previous.revenue)).toFixed(1)}% from {priorPeriod}.
+                        {" "}Net profit margin {current.margin === previous.margin ? "held at" : current.margin > previous.margin ? "increased to" : "declined to"} {current.margin.toFixed(1)}%, with operating cash flow of ${current.cashFlow}M.</p>
+                    <a className="statement-download" href={`#/analysis?year=${period}&focus=bridge`}>View earnings bridge →</a>
+                    </motion.aside>
+                  )}
+
+                  {/* Main Content: Performance Trajectory + Capital Structure Donut */}
+                  <div className="overview-main-grid">
+                    <div className="overview-chart-col">
+                      <FinancialBarChart onPeriod={selectYear}
+                        metric={metric}
+                        onMetric={selectMetric}
+                        period={period}
+                      />
+                    </div>
+                    <div className="overview-side-col">
+                      <CapitalStructureDonut period={period} />
+                    </div>
+                  </div>
+
+                  {/* Lower Row: Financial Indicators & Sample Documents */}
+                  <motion.div className="lower-row" {...panelEntrance(0.2)}>
+                    <FinancialIndicators period={period} />
+                    <SampleDocuments onNavigate={navigate} />
+                  </motion.div>
+
+                  {/* Expandable About this Dataset Section */}
+                  <div className="overview-about-data surface">
+                    <button
+                      type="button"
+                      className="about-data-toggle"
+                      onClick={() => setAboutDataOpen((prev) => !prev)}
+                      aria-expanded={aboutDataOpen}
+                    >
+                      <span>About Northstar Manufacturing benchmark dataset</span>
+                      <Icon name={aboutDataOpen ? "arrowUp" : "arrowDown"} size={14} />
+                    </button>
+                    <AnimatePresence initial={false}>
+                      {aboutDataOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.25, ease: EASE_OUT }}
+                          style={{ overflow: "hidden" }}
+                          className="about-data-body"
+                        >
+                          <p>
+                            FinSight AI is currently populated with a curated 5-year benchmark dataset (FY2020–FY2024) representing Northstar Manufacturing Corp.
+                          </p>
+                          <ul>
+                            <li><strong>Scope:</strong> Multi-year financial statements including Income Statement, Balance Sheet, and Cash Flow metrics.</li>
+                            <li><strong>Fictional Baseline:</strong> All figures are strictly illustrative and not extracted from your uploaded documents.</li>
+                            <li><strong>Methodology:</strong> Standardized GAAP formulations for Growth, Profitability, Liquidity, and Solvency ratios with real-time discrepancy verification.</li>
+                          </ul>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </AnimatePresence>
         </main>
-        <footer className="workspace-disclosure">{SAMPLE_NOTICE}</footer>
+        <footer className="workspace-disclosure">{activeReport ? `Source: ${activeReport.name} · Extracted in this browser session` : SAMPLE_NOTICE}</footer>
       </div>
 
-      {settingsOpen && (
-        <SettingsPanel
-          deviceReducedMotion={deviceReducedMotion}
-          onClose={closeSettings}
-          onNavigate={navigate}
-          onResetPreferences={handleResetPreferences}
-          onUpdatePreferences={handleUpdatePreferences}
-          preferences={preferences}
-        />
-      )}
+      <AnimatePresence>
+        {settingsOpen && (
+          <SettingsPanel
+            key="settings-panel"
+            deviceReducedMotion={deviceReducedMotion}
+            onClose={closeSettings}
+            onNavigate={navigate}
+            onResetPreferences={handleResetPreferences}
+            onUpdatePreferences={handleUpdatePreferences}
+            preferences={preferences}
+          />
+        )}
+      </AnimatePresence>
     </div>
+    </MotionConfig>
   )
 }

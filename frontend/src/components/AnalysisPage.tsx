@@ -1,10 +1,15 @@
+import StatementTable from "./StatementTable"
+import { groupKeys } from "../utils/groupKeys"
+import FinancialBarChart from "./FinancialBarChart"
+import Scenario from "./Scenario"
 import ReturnDrivers from "./ReturnDrivers"
-import { revealChartWhenVisible } from "../utils/chartMotion"
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
+import { motion } from "motion/react"
+import { cardEntrance, SPRING } from "../utils/motion"
 import {
   type Period,
   PERIODS_NEWEST_FIRST,
-  PERIODS_CHRONOLOGICAL,
+
   financialData,
   getPriorPeriod,
   COMPANY_NAME,
@@ -24,22 +29,9 @@ import {
   type CalculationResult,
 } from "../utils/financialCalculations"
 
-const exportFields = {
-  revenue: "Revenue", income: "Net income", cashFlow: "Operating cash flow", assets: "Total assets",
-  currentAssets: "Current assets", currentLiabilities: "Current liabilities", totalLiabilities: "Total liabilities",
-  equity: "Shareholders’ equity", interestBearingDebt: "Interest-bearing debt", margin: "Net margin",
-} as const
-const statementCsv = [
-  ["Northstar Manufacturing (fictional)", "Unit", ...PERIODS_CHRONOLOGICAL],
-  ...(Object.keys(exportFields) as (keyof typeof exportFields)[]).map(key => [
-    exportFields[key], key === "margin" ? "Percent" : "USD millions",
-    ...PERIODS_CHRONOLOGICAL.map(year => Number(financialData[year][key].toFixed(2))),
-  ]),
-].map(row => row.join(",")).join("\r\n")
-
 type StatementTab = "income" | "balance" | "cashFlow"
 type ChartMetric = "revenue" | "income" | "cashFlow"
-type ChartMode = "comparison" | "trend"
+
 
 interface AnalysisPageProps {
   focus: string
@@ -80,21 +72,6 @@ function ArrowDownIcon() {
   )
 }
 
-function ArrowRightIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="icon"
-      fill="none"
-      height={14}
-      viewBox="0 0 24 24"
-      width={14}
-    >
-      <path d="M5 12h14M12 5l7 7-7 7" />
-    </svg>
-  )
-}
-
 function InfoIcon() {
   return (
     <svg
@@ -107,21 +84,6 @@ function InfoIcon() {
     >
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5M12 8h.01" />
-    </svg>
-  )
-}
-
-function CheckIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="icon"
-      fill="none"
-      height={13}
-      viewBox="0 0 24 24"
-      width={13}
-    >
-      <path d="m5 12 4 4L19 6" />
     </svg>
   )
 }
@@ -143,14 +105,7 @@ export default function AnalysisPage({
     })
     return () => cancelAnimationFrame(frame)
   }, [focus])
-  const [chartMode, setChartMode] = useState<ChartMode>("comparison")
-  const [tooltip, setTooltip] = useState<{
-    left: number
-    top: number
-    title: string
-    value: string
-  } | null>(null)
-
+  const [preview, setPreview] = useState<Period>()
   const current = financialData[selectedPeriod]
   const priorPeriod = getPriorPeriod(selectedPeriod)
   const prior = priorPeriod ? financialData[priorPeriod] : undefined
@@ -184,282 +139,6 @@ export default function AnalysisPage({
     prior?.income,
   )
 
-  const metricLabels: Record<ChartMetric, string> = {
-    revenue: "Revenue",
-    income: "Net income",
-    cashFlow: "Operating cash flow",
-  }
-  const selectedChartLabel = metricLabels[chartMetric]
-
-  // Chart Setup: Comparison Mode vs 5-Year Trend
-  let chartBars: {
-    year: Period
-    value: number
-    isCurrent: boolean
-    label: string
-  }[] = []
-
-  if (chartMode === "comparison") {
-    // Selected year on LEFT, previous year on RIGHT
-    if (priorPeriod && prior) {
-      chartBars = [
-        {
-          year: selectedPeriod,
-          value: current[chartMetric],
-          isCurrent: true,
-          label: `${selectedPeriod} (Selected)`,
-        },
-        {
-          year: priorPeriod,
-          value: prior[chartMetric],
-          isCurrent: false,
-          label: `${priorPeriod} (Prior year)`,
-        },
-      ]
-    } else {
-      chartBars = [
-        {
-          year: selectedPeriod,
-          value: current[chartMetric],
-          isCurrent: true,
-          label: `${selectedPeriod} (Selected)`,
-        },
-      ]
-    }
-  } else {
-    // 5-Year Trend: Chronological order FY2020 through FY2024
-    chartBars = PERIODS_CHRONOLOGICAL.map((p) => ({
-      year: p,
-      value: financialData[p][chartMetric],
-      isCurrent: p === selectedPeriod,
-      label: p === selectedPeriod ? `${p} (Selected)` : p,
-    }))
-  }
-
-  const chartMax =
-    Math.ceil(Math.max(...chartBars.map((b) => b.value)) / 100) * 100 || 100
-  const baseline = 160
-  const chartHeight = 115
-  const ticks = [0, chartMax / 2, chartMax]
-
-  const showTooltip = (
-    item: typeof chartBars[number],
-    x: number,
-    y: number,
-  ) => {
-    setTooltip({
-      left: (x / 620) * 100,
-      top: (y / 210) * 100,
-      title: `${item.year} · ${selectedChartLabel}`,
-      value: `$${item.value.toLocaleString("en-US", { maximumFractionDigits: 2 })}M`,
-    })
-  }
-
-  const renderChartBars = () => {
-    if (chartMode === "comparison") {
-      if (chartBars.length === 2) {
-        const xPositions = [220, 440]
-        return chartBars.map((item, index) => {
-          const x = xPositions[index]
-          const height = (item.value / chartMax) * chartHeight
-          const y = baseline - height
-          const barClass = item.isCurrent ? "bar-current" : "bar-prior"
-          return (
-            <g
-              className={`chart-series ${
-                item.isCurrent ? "series-current" : "series-prior"
-              }`}
-              key={item.year}
-            >
-              <rect
-                aria-label={`${item.year} ${selectedChartLabel}: $${item.value}M`}
-                className={`performance-bar ${barClass}`}
-                height={height}
-                onBlur={() => setTooltip(null)}
-                onFocus={() => showTooltip(item, x, y)}
-                onMouseEnter={() => showTooltip(item, x, y)}
-                onMouseLeave={() => setTooltip(null)}
-                rx="14"
-                tabIndex={0}
-                width="84"
-                x={x - 42}
-                y={y}
-              />
-              {item.isCurrent && (
-                <g className="floating-active-badge">
-                  <rect
-                    className="floating-badge-bg"
-                    height="22"
-                    rx="11"
-                    width="84"
-                    x={x - 42}
-                    y={y - 32}
-                  />
-                  <text
-                    className="floating-badge-text tabular-nums"
-                    textAnchor="middle"
-                    x={x}
-                    y={y - 17}
-                  >
-                    ${item.value.toFixed(1)}M
-                  </text>
-                </g>
-              )}
-              {!item.isCurrent && (
-                <text
-                  className="bar-value tabular-nums"
-                  textAnchor="middle"
-                  x={x}
-                  y={y - 8}
-                >
-                  ${item.value.toFixed(1)}M
-                </text>
-              )}
-              <text className="year-text" textAnchor="middle" x={x} y={192}>
-                {item.year}
-              </text>
-            </g>
-          )
-        })
-      }
-
-      // FY2020 single bar on left, unavailable placeholder on right
-      const item = chartBars[0]
-      const x = 220
-      const height = (item.value / chartMax) * chartHeight
-      const y = baseline - height
-      return (
-        <>
-          <g className="chart-series series-current" key={item.year}>
-            <rect
-              aria-label={`${item.year} ${selectedChartLabel}: $${item.value}M`}
-              className="performance-bar bar-current"
-              height={height}
-              onBlur={() => setTooltip(null)}
-              onFocus={() => showTooltip(item, x, y)}
-              onMouseEnter={() => showTooltip(item, x, y)}
-              onMouseLeave={() => setTooltip(null)}
-              rx="10"
-              tabIndex={0}
-              width="84"
-              x={x - 42}
-              y={y}
-            />
-            <text
-              className="bar-value tabular-nums"
-              textAnchor="middle"
-              x={x}
-              y={y - 8}
-            >
-              ${item.value.toFixed(1)}M
-            </text>
-            <text className="year-text" textAnchor="middle" x={x} y={192}>
-              {item.year}
-            </text>
-          </g>
-          <g
-            className="chart-series series-prior-unavailable"
-            key="unavailable-prior"
-          >
-            <rect
-              className="unavailable-bar-placeholder"
-              height="90"
-              rx="10"
-              strokeDasharray="4 4"
-              width="84"
-              x="398"
-              y="70"
-            />
-            <text className="axis-text" textAnchor="middle" x="440" y="118">
-              Prior year (FY2019)
-            </text>
-            <text
-              className="axis-text muted"
-              textAnchor="middle"
-              x="440"
-              y="134"
-            >
-              Data unavailable
-            </text>
-            <text
-              className="year-text muted"
-              textAnchor="middle"
-              x="440"
-              y="192"
-            >
-              FY2019
-            </text>
-          </g>
-        </>
-      )
-    }
-
-    // 5-Year Trend: 5 chronological bars
-    const xPositions = [120, 220, 320, 420, 520]
-    return chartBars.map((item, index) => {
-      const x = xPositions[index]
-      const height = (item.value / chartMax) * chartHeight
-      const y = baseline - height
-      const barClass = item.isCurrent ? "bar-current" : "bar-prior"
-      return (
-        <g
-          className={`chart-series ${
-            item.isCurrent ? "series-current" : "series-prior"
-          }`}
-          key={item.year}
-        >
-          <rect
-            aria-label={`${item.year} ${selectedChartLabel}: $${item.value}M`}
-            className={`performance-bar ${barClass}`}
-            height={height}
-            onBlur={() => setTooltip(null)}
-            onFocus={() => showTooltip(item, x, y)}
-            onMouseEnter={() => showTooltip(item, x, y)}
-            onMouseLeave={() => setTooltip(null)}
-            rx="12"
-            tabIndex={0}
-            width="54"
-            x={x - 27}
-            y={y}
-          />
-          {item.isCurrent && (
-            <g className="floating-active-badge">
-              <rect
-                className="floating-badge-bg"
-                height="22"
-                rx="11"
-                width="72"
-                x={x - 36}
-                y={y - 32}
-              />
-              <text
-                className="floating-badge-text tabular-nums"
-                textAnchor="middle"
-                x={x}
-                y={y - 17}
-              >
-                ${item.value.toFixed(1)}M
-              </text>
-            </g>
-          )}
-          {!item.isCurrent && (
-            <text
-              className="bar-value tabular-nums"
-              textAnchor="middle"
-              x={x}
-              y={y - 8}
-            >
-              ${item.value.toFixed(1)}M
-            </text>
-          )}
-          <text className="year-text" textAnchor="middle" x={x} y={192}>
-            {item.year}
-          </text>
-        </g>
-      )
-    })
-  }
-
   return (
     <div className="analysis-page">
       {/* Header */}
@@ -490,26 +169,38 @@ export default function AnalysisPage({
           <div
             aria-label="Reporting period"
             className="sliding-selector floating-pill-selector"
-            role="radiogroup"
+            onKeyDown={groupKeys} role="radiogroup"
           >
-            {PERIODS_NEWEST_FIRST.map((p) => (
-              <button
-                aria-checked={selectedPeriod === p}
-                className={`segment-button ${
-                  selectedPeriod === p ? "active" : ""
-                }`}
-                key={p}
-                onClick={() => onPeriodChange(p)}
-                role="radio"
-                type="button"
-              >
-                {p}
-              </button>
-            ))}
+            {PERIODS_NEWEST_FIRST.map((p) => {
+              const active = selectedPeriod === p
+              return (
+                <button
+                  aria-checked={active} tabIndex={active ? 0 : -1}
+                  className={`segment-button ${active ? "active" : ""}`}
+                  key={p}
+                  onClick={() => onPeriodChange(p)}
+                  role="radio"
+                  type="button"
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="analysis-period-pill"
+                      className="motion-pill-bg"
+                      transition={SPRING}
+                    />
+                  )}
+                  <span className="segment-label">{p}</span>
+                </button>
+              )
+            })}
           </div>
           <span className="sample-badge">Sample dataset</span>
         </div>
       </header>
+      <section className="analysis-trend">
+        <FinancialBarChart metric={chartMetric} period={selectedPeriod} onMetric={setChartMetric} onPeriod={onPeriodChange} onPreview={setPreview} />
+        <a className="statement-download" href={`#/risks?year=${selectedPeriod}&metric=${chartMetric}&focus=${chartMetric}`}>View related risk rule →</a>
+      </section>
       <ReturnDrivers period={selectedPeriod} expanded={focus === "bridge"} />
 
       {/* Section 1: Key Ratios */}
@@ -535,6 +226,7 @@ export default function AnalysisPage({
             category="growth"
             categoryLabel="Growth"
             formula="(Current Rev − Prior Rev) / Prior Rev × 100"
+            index={0}
             label="Revenue growth"
             period={selectedPeriod}
             result={revGrowthResult}
@@ -558,6 +250,7 @@ export default function AnalysisPage({
             category="profitability"
             categoryLabel="Profitability"
             formula="Net income / Revenue × 100"
+            index={1}
             label="Net profit margin"
             period={selectedPeriod}
             result={marginResult}
@@ -583,6 +276,7 @@ export default function AnalysisPage({
             category="profitability"
             categoryLabel="Profitability"
             formula="Net income / Average total assets × 100"
+            index={2}
             label="Return on assets (ROA)"
             period={selectedPeriod}
             result={roaResult}
@@ -602,6 +296,7 @@ export default function AnalysisPage({
             category="profitability"
             categoryLabel="Profitability"
             formula="Net income / Average equity × 100"
+            index={3}
             label="Return on equity (ROE)"
             period={selectedPeriod}
             result={roeResult}
@@ -621,6 +316,7 @@ export default function AnalysisPage({
             category="liquidity"
             categoryLabel="Liquidity"
             formula="Current assets / Current liabilities"
+            index={4}
             label="Current ratio"
             period={selectedPeriod}
             result={currentRatioResult}
@@ -647,6 +343,7 @@ export default function AnalysisPage({
             category="leverage"
             categoryLabel="Leverage"
             formula="Interest-bearing debt / Year-end equity"
+            index={5}
             label="Debt-to-equity"
             period={selectedPeriod}
             result={debtToEquityResult}
@@ -666,6 +363,7 @@ export default function AnalysisPage({
             category="growth"
             categoryLabel="Growth"
             formula="(Current NI − Prior NI) / Prior NI × 100"
+            index={6}
             label="Net income growth"
             period={selectedPeriod}
             result={niGrowthResult}
@@ -684,11 +382,14 @@ export default function AnalysisPage({
             }
           />
 
+
+
           {/* Operating Cash Flow Growth - Growth / Liquidity */}
           <RatioCard
             category="liquidity"
             categoryLabel="Cash flow"
             formula="(Current CF − Prior CF) / Prior CF × 100"
+            index={7}
             label="Operating cash flow growth"
             period={selectedPeriod}
             result={cfGrowthResult}
@@ -706,12 +407,12 @@ export default function AnalysisPage({
                 : "neutral"
             }
           />
-
           {/* Margin Change - Profitability */}
           <RatioCard
             category="profitability"
             categoryLabel="Profitability"
             formula="Current Net Margin − Prior Net Margin"
+            index={8}
             label="Margin change"
             period={selectedPeriod}
             result={marginChangeResult}
@@ -743,518 +444,8 @@ export default function AnalysisPage({
         </div>
       </section>
 
-      {/* Section 2: Statement Extracts (5-Year Table) */}
-      <section
-        aria-labelledby="statements-title"
-        className="analysis-section entrance entrance-3"
-      >
-        <div className="section-header-row">
-          <div>
-            <h2 id="statements-title">Financial statement extracts</h2>
-            <a className="statement-download" href={"data:text/csv;charset=utf-8," + encodeURIComponent(statementCsv)} download="Northstar-FY2020-FY2024.csv">Download five-year CSV ↓</a>
-            <p className="section-subtitle">
-              Partial extracts · Figures in USD millions · Desktop columns
-              ordered newest first
-            </p>
-          </div>
-
-          <div
-            aria-label="Statement selection"
-            className="sliding-selector floating-pill-selector"
-            role="tablist"
-          >
-            <button
-              aria-selected={statementTab === "income"}
-              className={`segment-button tab-income ${
-                statementTab === "income" ? "active" : ""
-              }`}
-              onClick={() => setStatementTab("income")}
-              role="tab"
-              type="button"
-            >
-              Income statement
-            </button>
-            <button
-              aria-selected={statementTab === "balance"}
-              className={`segment-button tab-balance ${
-                statementTab === "balance" ? "active" : ""
-              }`}
-              onClick={() => setStatementTab("balance")}
-              role="tab"
-              type="button"
-            >
-              Balance sheet
-            </button>
-            <button
-              aria-selected={statementTab === "cashFlow"}
-              className={`segment-button tab-cashFlow ${
-                statementTab === "cashFlow" ? "active" : ""
-              }`}
-              onClick={() => setStatementTab("cashFlow")}
-              role="tab"
-              type="button"
-            >
-              Cash flow
-            </button>
-          </div>
-        </div>
-
-        {/* Scrollable Table Container */}
-        <div className="table-wrapper surface">
-          <div className="table-scroll-container">
-            <table className="financial-table">
-              <caption className="sr-only">
-                {statementTab === "income"
-                  ? "Income Statement Partial Extract (FY2020–FY2024)"
-                  : statementTab === "balance"
-                    ? "Balance Sheet Partial Extract (FY2020–FY2024)"
-                    : "Cash Flow Partial Extract (FY2020–FY2024)"}
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Line Item</th>
-                  {PERIODS_NEWEST_FIRST.map((p) => (
-                    <th
-                      className={`text-right ${
-                        p === selectedPeriod ? "selected-col-head" : ""
-                      }`}
-                      key={p}
-                      scope="col"
-                    >
-                      {p}
-                      {p === selectedPeriod && (
-                        <span className="col-selected-badge">Selected</span>
-                      )}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {statementTab === "income" && (
-                  <>
-                    <tr id="revenue" tabIndex={-1} className={focus === "revenue" ? "linked-figure" : undefined}>
-                      <th scope="row">Revenue ($M)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => (
-                        <td
-                          className={`text-right tabular-nums ${
-                            p === selectedPeriod ? "selected-col-cell" : ""
-                          }`}
-                          key={p}
-                        >
-                          ${financialData[p].revenue.toFixed(2)}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <th scope="row">Net Income ($M)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => (
-                        <td
-                          className={`text-right tabular-nums ${
-                            p === selectedPeriod ? "selected-col-cell" : ""
-                          }`}
-                          key={p}
-                        >
-                          ${financialData[p].income.toFixed(2)}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr id="margin" tabIndex={-1} className={focus === "margin" ? "subtotal-row linked-figure" : "subtotal-row"}>
-                      <th scope="row">Net Profit Margin (%)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => (
-                        <td
-                          className={`text-right tabular-nums ${
-                            p === selectedPeriod ? "selected-col-cell" : ""
-                          }`}
-                          key={p}
-                        >
-                          {financialData[p].margin.toFixed(1)}%
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <th scope="row">YoY Revenue Growth (%)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => {
-                        const prev = getPriorPeriod(p)
-                        if (!prev) {
-                          return (
-                            <td
-                              className={`text-right tabular-nums muted ${
-                                p === selectedPeriod ? "selected-col-cell" : ""
-                              }`}
-                              key={p}
-                            >
-                              —
-                            </td>
-                          )
-                        }
-                        const g = calculateRevenueGrowth(
-                          financialData[p].revenue,
-                          financialData[prev].revenue,
-                        )
-                        return (
-                          <td
-                            className={`text-right tabular-nums ${
-                              g.status === "available" && g.value >= 0
-                                ? "positive"
-                                : "negative"
-                            } ${
-                              p === selectedPeriod ? "selected-col-cell" : ""
-                            }`}
-                            key={p}
-                          >
-                            {g.status === "available"
-                              ? `${
-                                  g.value >= 0 ? "+" : ""
-                                }${g.value.toFixed(1)}%`
-                              : "—"}
-                          </td>
-                        )
-                      })}
-                    </tr>
-                  </>
-                )}
-
-                {statementTab === "balance" && (
-                  <>
-                    <tr id="liquidity" tabIndex={-1} className={focus === "liquidity" ? "linked-figure" : undefined}>
-                      <th scope="row">Current Assets ($M)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => (
-                        <td
-                          className={`text-right tabular-nums ${
-                            p === selectedPeriod ? "selected-col-cell" : ""
-                          }`}
-                          key={p}
-                        >
-                          ${financialData[p].currentAssets.toFixed(2)}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr className="subtotal-row">
-                      <th scope="row">Total Assets ($M)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => (
-                        <td
-                          className={`text-right tabular-nums ${
-                            p === selectedPeriod ? "selected-col-cell" : ""
-                          }`}
-                          key={p}
-                        >
-                          ${financialData[p].assets.toFixed(2)}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <th scope="row">Current Liabilities ($M)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => (
-                        <td
-                          className={`text-right tabular-nums ${
-                            p === selectedPeriod ? "selected-col-cell" : ""
-                          }`}
-                          key={p}
-                        >
-                          ${financialData[p].currentLiabilities.toFixed(2)}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <th scope="row">Total Liabilities ($M)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => (
-                        <td
-                          className={`text-right tabular-nums ${
-                            p === selectedPeriod ? "selected-col-cell" : ""
-                          }`}
-                          key={p}
-                        >
-                          ${financialData[p].totalLiabilities.toFixed(2)}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <th scope="row">Shareholders' Equity ($M)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => (
-                        <td
-                          className={`text-right tabular-nums ${
-                            p === selectedPeriod ? "selected-col-cell" : ""
-                          }`}
-                          key={p}
-                        >
-                          ${financialData[p].equity.toFixed(2)}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr id="debt" tabIndex={-1} className={focus === "debt" ? "linked-figure" : undefined}>
-                      <th scope="row">Interest-Bearing Debt ($M)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => (
-                        <td
-                          className={`text-right tabular-nums ${
-                            p === selectedPeriod ? "selected-col-cell" : ""
-                          }`}
-                          key={p}
-                        >
-                          ${financialData[p].interestBearingDebt.toFixed(2)}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr className="verification-row">
-                      <th scope="row">
-                        <span className="verify-pill">
-                          <CheckIcon /> Balance Check: Assets = Liab + Equity
-                        </span>
-                      </th>
-                      {PERIODS_NEWEST_FIRST.map((p) => {
-                        const sum =
-                          financialData[p].totalLiabilities +
-                          financialData[p].equity
-                        const matches = sum === financialData[p].assets
-                        return (
-                          <td
-                            className={`text-right tabular-nums verification-cell ${
-                              p === selectedPeriod ? "selected-col-cell" : ""
-                            }`}
-                            key={p}
-                          >
-                            {matches
-                              ? `$${sum.toFixed(2)} (Balanced)`
-                              : "Discrepancy"}
-                          </td>
-                        )
-                      })}
-                    </tr>
-                  </>
-                )}
-
-                {statementTab === "cashFlow" && (
-                  <>
-                    <tr id="cashFlow" tabIndex={-1} className={focus === "cashFlow" ? "linked-figure" : undefined}>
-                      <th scope="row">Operating Cash Flow ($M)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => (
-                        <td
-                          className={`text-right tabular-nums ${
-                            p === selectedPeriod ? "selected-col-cell" : ""
-                          }`}
-                          key={p}
-                        >
-                          ${financialData[p].cashFlow.toFixed(2)}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <th scope="row">YoY Cash Flow Growth (%)</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => {
-                        const prev = getPriorPeriod(p)
-                        if (!prev) {
-                          return (
-                            <td
-                              className={`text-right tabular-nums muted ${
-                                p === selectedPeriod ? "selected-col-cell" : ""
-                              }`}
-                              key={p}
-                            >
-                              —
-                            </td>
-                          )
-                        }
-                        const g = calculateCashFlowGrowth(
-                          financialData[p].cashFlow,
-                          financialData[prev].cashFlow,
-                        )
-                        return (
-                          <td
-                            className={`text-right tabular-nums ${
-                              g.status === "available" && g.value >= 0
-                                ? "positive"
-                                : "negative"
-                            } ${
-                              p === selectedPeriod ? "selected-col-cell" : ""
-                            }`}
-                            key={p}
-                          >
-                            {g.status === "available"
-                              ? `${
-                                  g.value >= 0 ? "+" : ""
-                                }${g.value.toFixed(1)}%`
-                              : "—"}
-                          </td>
-                        )
-                      })}
-                    </tr>
-                    <tr className="subtotal-row">
-                      <th scope="row">Operating Cash Flow to Net Income</th>
-                      {PERIODS_NEWEST_FIRST.map((p) => {
-                        const ratio =
-                          financialData[p].cashFlow / financialData[p].income
-                        return (
-                          <td
-                            className={`text-right tabular-nums ${
-                              p === selectedPeriod ? "selected-col-cell" : ""
-                            }`}
-                            key={p}
-                          >
-                            {ratio.toFixed(2)}×
-                          </td>
-                        )
-                      })}
-                    </tr>
-                  </>
-                )}
-              </tbody>
-            </table>
-          </div>
-          <div className="table-caption-footer">
-            <small>
-              Note: Demonstration data represents partial line-item extracts for
-              prototype evaluation. No expenses or investing/financing
-              activities are inferred.
-            </small>
-          </div>
-        </div>
-      </section>
-
-      {/* Section 3: Performance & Trend Chart */}
-      <section
-        aria-labelledby="chart-section-title"
-        className="analysis-section entrance entrance-4"
-      >
-        <div className="section-header-row">
-          <div>
-            <h2 id="chart-section-title">Visual financial metrics</h2>
-            <p className="section-subtitle">
-              {chartMode === "comparison"
-                ? `Year comparison: ${selectedPeriod} on the LEFT${
-                    priorPeriod
-                      ? `, ${priorPeriod} on the RIGHT`
-                      : " (baseline observation)"
-                  }`
-                : "5-year trend (FY2020–FY2024): Chronological left-to-right order"}
-            </p>
-          </div>
-
-          <div className="chart-controls-group">
-            {/* View Mode Toggle: Year comparison vs 5-Year Trend */}
-            <div
-              aria-label="Chart mode"
-              className="sliding-selector floating-pill-selector"
-              role="radiogroup"
-            >
-              <button
-                aria-checked={chartMode === "comparison"}
-                className={`segment-button ${
-                  chartMode === "comparison" ? "active" : ""
-                }`}
-                onClick={() => setChartMode("comparison")}
-                role="radio"
-                type="button"
-              >
-                Year comparison
-              </button>
-              <button
-                aria-checked={chartMode === "trend"}
-                className={`segment-button ${
-                  chartMode === "trend" ? "active" : ""
-                }`}
-                onClick={() => setChartMode("trend")}
-                role="radio"
-                type="button"
-              >
-                5-year trend
-              </button>
-            </div>
-
-            {/* Metric Selector */}
-            <div
-              aria-label="Metric to chart"
-              className="sliding-selector floating-pill-selector"
-              role="radiogroup"
-            >
-              {(["revenue", "income", "cashFlow"] as ChartMetric[]).map((m) => (
-                <button
-                  aria-checked={chartMetric === m}
-                  className={`segment-button ${
-                    chartMetric === m ? "active" : ""
-                  }`}
-                  key={m}
-                  onClick={() => setChartMetric(m)}
-                  role="radio"
-                  type="button"
-                >
-                  {metricLabels[m]}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div
-          className={`chart-card surface chart-metric-${chartMetric}`}
-          data-metric={chartMetric}
-        >
-          <div className="chart-svg-wrap">
-            <svg
-              aria-label={`${selectedChartLabel} chart: ${chartBars.map((b) => `${b.year} $${b.value}M`).join(", ")}`}
-              key={[chartMetric, selectedPeriod, chartMode].join("-")}
-              ref={revealChartWhenVisible}
-              className="chart-svg"
-              role="img"
-              viewBox="0 0 620 210"
-            >
-              {/* Grid Lines and Zero Baseline */}
-              {ticks.map((tick) => {
-                const y = baseline - (tick / chartMax) * chartHeight
-                return (
-                  <g key={tick}>
-                    <line
-                      className="grid-line"
-                      x1="60"
-                      x2="590"
-                      y1={y}
-                      y2={y}
-                    />
-                    <text
-                      className="axis-text tabular-nums"
-                      textAnchor="end"
-                      x="50"
-                      y={y + 4}
-                    >
-                      ${tick}M
-                    </text>
-                  </g>
-                )
-              })}
-
-              {/* Render Bars */}
-              {renderChartBars()}
-            </svg>
-
-            {tooltip && (
-              <div
-                className="chart-tooltip"
-                role="tooltip"
-                style={{ left: `${tooltip.left}%`, top: `${tooltip.top}%` }}
-              >
-                <span>{tooltip.title}</span>
-                <strong>{tooltip.value}</strong>
-              </div>
-            )}
-          </div>
-
-          <div className="chart-card-footer">
-            <span className="chart-footer-note">
-              {chartMode === "comparison"
-                ? `Showing ${selectedChartLabel} for ${selectedPeriod} (left)${
-                    priorPeriod ? ` alongside ${priorPeriod} (right)` : ""
-                  }.`
-                : `Chronological 5-year trend from FY2020 through FY2024. All 5 observations use zero baseline.`}
-            </span>
-            <button
-              className="button button-primary action-link-btn"
-              onClick={() => { window.location.hash = "/risks?year=" + selectedPeriod + "&focus=" + chartMetric }}
-              type="button"
-            >
-              <span>View related risk rule</span>
-              <ArrowRightIcon />
-            </button>
-          </div>
-        </div>
-      </section>
+      <StatementTable selectedPeriod={selectedPeriod} preview={preview} focus={focus} statementTab={statementTab} setStatementTab={setStatementTab} />
+      <Scenario key={selectedPeriod} period={selectedPeriod}/>
     </div>
   )
 }
@@ -1263,12 +454,13 @@ function RatioCard({
   category,
   categoryLabel,
   label,
-  period,
+  period: _period,
   result,
   subtext,
   suffix,
   formula,
   trend,
+  index = 0,
 }: {
   category: "profitability" | "liquidity" | "leverage" | "growth"
   categoryLabel: string
@@ -1279,13 +471,16 @@ function RatioCard({
   suffix: string
   formula: string
   trend: "positive" | "negative" | "neutral"
+  index?: number
 }) {
   const isAvailable = result.status === "available"
 
   return (
-    <article
+    <motion.article
       aria-labelledby={`ratio-${label}`}
       className={`ratio-card surface ratio-card-${category}`}
+      {...cardEntrance(index)}
+      whileHover={{ y: -2, scale: 1.01 }}
     >
       <div className="ratio-header">
         <div className="ratio-header-top">
@@ -1324,6 +519,6 @@ function RatioCard({
       </div>
 
       <p className="ratio-subtext">{isAvailable ? subtext : result.reason}</p>
-    </article>
+    </motion.article>
   )
 }

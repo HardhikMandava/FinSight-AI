@@ -1,0 +1,27 @@
+/* Shared forest, mint and paper palette. */
+:root:not([data-contrast="high"]) {
+  --canvas:#edf1eb; --canvas-soft:#e2e9df; --panel:#fbfcf9; --panel-soft:#f1f5ee;
+  --glass-panel:#fbfcf9; --glass-dense:#f4f7f1; --glass-nav:#eaf0e7; --glass-opaque:#f8faf6;
+  --text:#18281e; --text-secondary:#425648; --text-muted:#526558;
+  --accent:#245b40; --accent-strong:#16452e; --cat-revenue:var(--accent);
+  --cat-profit:#955637; --cat-assets:#3d6880; --cat-cashflow:#756028; --cat-debt:#ab4736;
+  --ambient-1:transparent; --ambient-2:transparent; --ambient-3:transparent; --ambient-4:transparent;
+  --control:color-mix(in srgb,var(--accent) 8%,var(--panel)); --control-hover:color-mix(in srgb,var(--accent) 15%,var(--panel));
+  --accent-soft:color-mix(in srgb,var(--accent) 12%,transparent); --cat-revenue-soft:var(--accent-soft);
+  --cat-profit-soft:color-mix(in srgb,var(--cat-profit) 13%,transparent); --cat-assets-soft:color-mix(in srgb,var(--cat-assets) 13%,transparent);
+  --cat-cashflow-soft:color-mix(in srgb,var(--cat-cashflow) 13%,transparent);
+  --cat-revenue-border:color-mix(in srgb,var(--accent) 40%,transparent);
+  --cat-profit-border:color-mix(in srgb,var(--cat-profit) 40%,transparent);
+  --cat-assets-border:color-mix(in srgb,var(--cat-assets) 40%,transparent);
+  --cat-cashflow-border:color-mix(in srgb,var(--cat-cashflow) 40%,transparent);
+  --border:color-mix(in srgb,var(--text) 18%,transparent); --border-subtle:color-mix(in srgb,var(--text) 12%,transparent);
+  --border-strong:color-mix(in srgb,var(--text) 32%,transparent); --divider:var(--border-subtle);
+  --radius-card:16px;
+}
+:root[data-theme="dark"]:not([data-contrast="high"]) {
+  --canvas:#101512; --panel:#1b2420; --panel-soft:#24312a; --canvas-soft:#18211b;
+  --glass-panel:var(--panel); --glass-dense:#24312a; --glass-nav:#141b17; --glass-opaque:#18211b;
+  --text:#f2f6f3; --text-secondary:#c7d5ca; --text-muted:#aebeb4;
+  --accent:#a4e8bf; --accent-strong:#c4f2d4; --cat-profit:#e6ae7a;
+  --cat-assets:#88afe7; --cat-cashflow:#dac481; --cat-debt:#f5a590;
+}

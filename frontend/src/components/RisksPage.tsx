@@ -1,4 +1,7 @@
+import { groupKeys } from "../utils/groupKeys"
 import { useState } from "react"
+import { motion, AnimatePresence } from "motion/react"
+import { cardEntrance, EASE_OUT, SPRING } from "../utils/motion"
 import {
   type Period,
   PERIODS_NEWEST_FIRST,
@@ -150,36 +153,43 @@ export default function RisksPage({
           <div
             aria-label="Reporting period"
             className="sliding-selector floating-pill-selector"
-            role="radiogroup"
+            onKeyDown={groupKeys} role="radiogroup"
           >
-            {PERIODS_NEWEST_FIRST.map((p) => (
-              <button
-                aria-checked={selectedPeriod === p}
-                className={`segment-button ${
-                  selectedPeriod === p ? "active" : ""
-                }`}
-                key={p}
-                onClick={() => onPeriodChange(p)}
-                role="radio"
-                type="button"
-              >
-                {p}
-              </button>
-            ))}
+            {PERIODS_NEWEST_FIRST.map((p) => {
+              const active = selectedPeriod === p
+              return (
+                <button
+                  aria-checked={active} tabIndex={active ? 0 : -1}
+                  className={`segment-button ${active ? "active" : ""}`}
+                  key={p}
+                  onClick={() => onPeriodChange(p)}
+                  role="radio"
+                  type="button"
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="risks-period-pill"
+                      className="motion-pill-bg"
+                      transition={SPRING}
+                    />
+                  )}
+                  <span className="segment-label">{p}</span>
+                </button>
+              )
+            })}
           </div>
           <span className="sample-badge">Sample dataset</span>
         </div>
       </header>
 
-      {/* Summary Counts Strip */}
       <section
         aria-labelledby="summary-strip-title"
-        className="risks-summary-strip entrance entrance-2"
+        className="risks-summary-strip"
       >
         <h2 className="sr-only" id="summary-strip-title">
           Risk Rule Evaluation Summary
         </h2>
-        <div className="summary-pill surface pill-triggered">
+        <motion.div className="summary-pill surface pill-triggered" {...cardEntrance(0)} whileHover={{ y: -2, scale: 1.01 }}>
           <div className="summary-icon">
             <AlertTriangleIcon />
           </div>
@@ -189,9 +199,9 @@ export default function RisksPage({
               {summary.triggered}
             </strong>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="summary-pill surface pill-not-triggered">
+        <motion.div className="summary-pill surface pill-not-triggered" {...cardEntrance(1)} whileHover={{ y: -2, scale: 1.01 }}>
           <div className="summary-icon">
             <CheckCircleIcon />
           </div>
@@ -201,9 +211,9 @@ export default function RisksPage({
               {summary.notTriggered}
             </strong>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="summary-pill surface pill-not-assessable">
+        <motion.div className="summary-pill surface pill-not-assessable" {...cardEntrance(2)} whileHover={{ y: -2, scale: 1.01 }}>
           <div className="summary-icon">
             <HelpCircleIcon />
           </div>
@@ -213,74 +223,79 @@ export default function RisksPage({
               {summary.notAssessable}
             </strong>
           </div>
-        </div>
+        </motion.div>
       </section>
 
       {/* Filter Tabs */}
       <nav
         aria-label="Risk rule filter tabs"
-        className="filter-tabs-row entrance entrance-3"
+        className="filter-tabs-row"
       >
-        <div className="sliding-selector floating-pill-selector" role="tablist">
-          <button
-            aria-selected={filter === "all"}
-            className={`segment-button ${filter === "all" ? "active" : ""}`}
-            onClick={() => setFilter("all")}
-            role="tab"
-            type="button"
-          >
-            All ({summary.total})
-          </button>
-          <button
-            aria-selected={filter === "triggered"}
-            className={`segment-button ${
-              filter === "triggered" ? "active" : ""
-            }`}
-            onClick={() => setFilter("triggered")}
-            role="tab"
-            type="button"
-          >
-            Triggered ({summary.triggered})
-          </button>
-          <button
-            aria-selected={filter === "not_triggered"}
-            className={`segment-button ${
-              filter === "not_triggered" ? "active" : ""
-            }`}
-            onClick={() => setFilter("not_triggered")}
-            role="tab"
-            type="button"
-          >
-            Not triggered ({summary.notTriggered})
-          </button>
-          <button
-            aria-selected={filter === "not_assessable"}
-            className={`segment-button ${
-              filter === "not_assessable" ? "active" : ""
-            }`}
-            onClick={() => setFilter("not_assessable")}
-            role="tab"
-            type="button"
-          >
-            Not assessable ({summary.notAssessable})
-          </button>
+        <div className="sliding-selector floating-pill-selector" onKeyDown={groupKeys} role="group">
+          {(
+            [
+              ["all", `All (${summary.total})`],
+              ["triggered", `Triggered (${summary.triggered})`],
+              ["not_triggered", `Not triggered (${summary.notTriggered})`],
+              ["not_assessable", `Not assessable (${summary.notAssessable})`],
+            ] as const
+          ).map(([key, labelText]) => {
+            const active = filter === key
+            return (
+              <button
+                key={key}
+                aria-pressed={active}
+                tabIndex={active ? 0 : -1}
+                className={`segment-button ${active ? "active" : ""}`}
+                onClick={() => setFilter(key)}
+                type="button"
+              >
+                {active && (
+                  <motion.span
+                    layoutId="risks-filter-pill"
+                    className="motion-pill-bg"
+                    transition={SPRING}
+                  />
+                )}
+                <span className="segment-label">{labelText}</span>
+              </button>
+            )
+          })}
         </div>
       </nav>
 
       {/* Rules List */}
       <main
         aria-label="Evaluated Risk Rules"
-        className="rules-list entrance entrance-4"
+        className="rules-list"
       >
-        {filteredRules.length === 0 ? (
-          <div className="empty-rules surface">
-            <p>
-              No screening rules match the selected filter for {selectedPeriod}.
-            </p>
-          </div>
-        ) : (
-          [...filteredRules].sort((a,b) => Number(b.id === related) - Number(a.id === related)).map(rule => <RiskCard key={rule.id} rule={rule} />)
-        )}
+        <AnimatePresence mode="popLayout">
+          {filteredRules.length === 0 ? (
+            <motion.div
+              key="empty-rules"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: EASE_OUT }}
+              className="empty-rules surface"
+            >
+              <p>
+                No screening rules match the selected filter for {selectedPeriod}.
+              </p>
+            </motion.div>
+          ) : (
+            [...filteredRules]
+              .sort((a, b) => Number(b.id === related) - Number(a.id === related))
+              .map((rule, index) => (
+                <RiskCard
+                  key={rule.id}
+                  rule={rule}
+                  index={index}
+                  related={!!focus && rule.id === related}
+                />
+              ))
+          )}
+        </AnimatePresence>
       </main>
 
       {/* Methodology and Scope Disclosure */}
@@ -320,7 +335,7 @@ export default function RisksPage({
   )
 }
 
-function RiskCard({ rule }: { rule: RiskRule }) {
+function RiskCard({ rule, related, index = 0 }: { rule: RiskRule; related: boolean; index?: number }) {
   const statusLabels: Record<RuleStatus, StatusLabel> = {
     triggered: { label: "Triggered", className: "badge-triggered" },
     not_triggered: {
@@ -334,12 +349,17 @@ function RiskCard({ rule }: { rule: RiskRule }) {
   }
 
   const { label, className } = statusLabels[rule.status]
-
   return (
-    <article
+    <motion.article
+      layout
+      initial={{ opacity: 0, y: 14, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ duration: 0.34, delay: index * 0.04, ease: EASE_OUT }}
       aria-labelledby={`rule-title-${rule.id}`}
       className={`rule-card surface card-${rule.status}`}
     >
+      {related && <strong>Rule for the selected metric</strong>}
       <div className="rule-card-header">
         <div className="rule-title-group">
           <h3 id={`rule-title-${rule.id}`}>{rule.title}</h3>
@@ -352,18 +372,21 @@ function RiskCard({ rule }: { rule: RiskRule }) {
         <span className={`status-badge ${className}`}>{label}</span>
       </div>
 
-      <div className="rule-condition">
-        <strong>Condition:</strong>
-        <span>{rule.condition}</span>
-      </div>
+      <details className="rule-evidence" open={related || undefined}>
+        <summary>Review evidence</summary>
+        <div className="rule-condition">
+          <strong>Condition:</strong>
+          <span>{rule.condition}</span>
+        </div>
 
-      <div className="rule-supporting">
-        <strong>Supporting figures:</strong>
-        <span className="tabular-nums">{rule.supportingValues}</span>
-      </div>
+        <div className="rule-supporting">
+          <strong>Supporting figures:</strong>
+          <span className="tabular-nums">{rule.supportingValues}</span>
+        </div>
 
-      <p className="rule-explanation">{rule.explanation}</p>
-      <a className="statement-download" href={`#/analysis?year=${rule.period}&focus=${rule.id.includes("cash-flow") ? "cashFlow" : rule.id.includes("ratio") ? "liquidity" : rule.id.includes("debt") ? "debt" : rule.id.includes("revenue") ? "revenue" : "margin"}`}>View supporting figures</a>
-    </article>
+        <p className="rule-explanation">{rule.explanation}</p>
+        <a className="statement-download" href={`#/analysis?year=${rule.period}&focus=${rule.id.includes("cash-flow") ? "cashFlow" : rule.id.includes("ratio") ? "liquidity" : rule.id.includes("debt") ? "debt" : rule.id.includes("revenue") ? "revenue" : "margin"}`}>View supporting figures</a>
+      </details>
+    </motion.article>
   )
 }
