@@ -100,16 +100,16 @@
   --neutral-color: #6B7280;
 
   /* Borders & Shadows */
-  --border: rgb(140 100 60 / 20%);
-  --border-subtle: rgb(140 100 60 / 10%);
-  --border-strong: rgb(120 80 45 / 28%);
-  --divider: rgb(140 100 60 / 10%);
+  --border: rgb(19 42 50 / 16%);
+  --border-subtle: rgb(19 42 50 / 9%);
+  --border-strong: rgb(19 42 50 / 26%);
+  --divider: rgb(19 42 50 / 10%);
 
-  --glass-edge-top: rgb(255 255 255 / 90%);
-  --inset-highlight: inset 0 1px 1px rgb(255 255 255 / 95%), inset 0 -1px 1px rgb(90 60 30 / 6%);
-  --shadow-sm: 0 2px 10px rgb(90 50 20 / 8%), 0 1px 3px rgb(0 0 0 / 4%);
-  --shadow-md: 0 8px 26px rgb(90 50 20 / 12%), 0 2px 6px rgb(0 0 0 / 5%);
-  --shadow-lg: 0 18px 45px rgb(90 50 20 / 16%), 0 4px 12px rgb(0 0 0 / 7%);
+  --glass-edge-top: rgb(255 255 255 / 92%);
+  --inset-highlight: inset 0 1px 1px rgb(255 255 255 / 92%), inset 0 -1px 1px rgb(19 42 50 / 6%);
+  --shadow-sm: 0 2px 10px rgb(15 35 45 / 7%), 0 1px 3px rgb(0 0 0 / 4%);
+  --shadow-md: 0 8px 26px rgb(15 35 45 / 11%), 0 2px 6px rgb(0 0 0 / 5%);
+  --shadow-lg: 0 18px 45px rgb(15 35 45 / 15%), 0 4px 12px rgb(0 0 0 / 7%);
 
   --radius-card: 22px;
   --radius-pill: 999px;
@@ -120,55 +120,51 @@
 /* ─── Design Tokens — Dark ─────────────────────────────────────────────────── */
 
 [data-theme="dark"] {
-  --canvas: #171412;         /* warm charcoal ~#171412 */
-  --canvas-soft: #201A16;
+  --canvas: #0d181c;
+  --canvas-soft: #101e23;
 
-  /* Ambient static glow fields behind frosted glass: broad bronze, champagne, charcoal gradients */
-  --ambient-1: rgb(255 181 104 / 14%);  /* warm amber */
-  --ambient-2: rgb(180 115 50 / 12%);   /* bronze */
-  --ambient-3: rgb(110 70 35 / 15%);    /* warm deep bronze/charcoal */
-  --ambient-4: rgb(255 210 140 / 10%);  /* champagne */
+  --ambient-1: rgb(82 171 152 / 14%);
+  --ambient-2: rgb(43 103 119 / 14%);
+  --ambient-3: rgb(200 216 228 / 10%);
+  --ambient-4: rgb(82 171 152 / 8%);
 
-  /* Liquid Glass Hierarchy — Translucent espresso/charcoal */
-  --glass-nav: rgb(32 26 21 / 86%);
-  --glass-panel: rgb(34 27 21 / 76%);
-  --glass-dense: rgb(38 30 24 / 90%);
-  --glass-opaque: rgb(26 21 17 / 98%);
+  --glass-nav: rgb(15 29 34 / 88%);
+  --glass-panel: rgb(19 35 41 / 82%);
+  --glass-dense: rgb(26 47 55 / 92%);
+  --glass-opaque: rgb(17 32 38 / 98%);
 
-  --panel: rgb(40 32 25 / 96%);
-  --panel-soft: #261F18;
-  --control: rgb(58 46 36 / 74%);
-  --control-hover: rgb(76 60 48 / 88%);
+  --panel: #132329;
+  --panel-soft: #1a2f37;
+  --control: rgb(32 58 68 / 74%);
+  --control-hover: rgb(42 74 86 / 88%);
 
-  --text: #F6F0E9;            /* warm off-white */
-  --text-secondary: #BCAE9E;  /* readable warm gray/tan */
-  --text-muted: #827262;      /* warm muted gray */
+  --text: #f2f6f8;
+  --text-secondary: #c8d8e4;
+  --text-muted: #94aebc;
 
-  /* Main action accent: amber/apricot #FFB568 */
-  --accent: #FFB568;
-  --accent-strong: #FFC588;
-  --accent-soft: rgb(255 181 104 / 16%);
+  --accent: #52ab98;
+  --accent-strong: #6ec4b2;
+  --accent-soft: rgb(82 171 152 / 16%);
 
-  /* Category colors (Dark Mode: luminous accents on warm glass) */
-  --cat-revenue: #FFB568;       /* Amber / Apricot */
-  --cat-revenue-soft: rgb(255 181 104 / 18%);
-  --cat-revenue-border: rgb(255 181 104 / 40%);
+  --cat-revenue: #52ab98;
+  --cat-revenue-soft: rgb(82 171 152 / 16%);
+  --cat-revenue-border: rgb(82 171 152 / 38%);
 
-  --cat-profit: #B794F6;        /* Violet */
-  --cat-profit-soft: rgb(183 148 246 / 18%);
-  --cat-profit-border: rgb(183 148 246 / 40%);
+  --cat-profit: #3c8a9e;
+  --cat-profit-soft: rgb(60 138 158 / 18%);
+  --cat-profit-border: rgb(60 138 158 / 40%);
 
-  --cat-cashflow: #38BDF8;      /* Cyan / Teal */
-  --cat-cashflow-soft: rgb(56 189 248 / 18%);
-  --cat-cashflow-border: rgb(56 189 248 / 40%);
+  --cat-cashflow: #7ec5b6;
+  --cat-cashflow-soft: rgb(126 197 182 / 16%);
+  --cat-cashflow-border: rgb(126 197 182 / 38%);
 
-  --cat-assets: #60A5FA;        /* Blue */
-  --cat-assets-soft: rgb(96 165 250 / 18%);
-  --cat-assets-border: rgb(96 165 250 / 40%);
+  --cat-assets: #c8d8e4;
+  --cat-assets-soft: rgb(200 216 228 / 16%);
+  --cat-assets-border: rgb(200 216 228 / 38%);
 
-  --cat-debt: #FB7185;          /* Rose */
-  --cat-debt-soft: rgb(251 113 133 / 18%);
-  --cat-debt-border: rgb(251 113 133 / 40%);
+  --cat-debt: #e88c82;
+  --cat-debt-soft: rgb(232 140 130 / 18%);
+  --cat-debt-border: rgb(232 140 130 / 40%);
 
   /* Backwards compatibility tile variables */
   --accent-bg: var(--cat-revenue-soft);
@@ -491,11 +487,11 @@
 }
 
 [data-theme="dark"] .sidebar-button.active {
-  background: rgba(255, 181, 104, 0.18);
+  background: var(--accent-soft);
   color: var(--accent);
-  border: 1px solid rgba(255, 181, 104, 0.35);
+  border: 1px solid var(--cat-revenue-border);
   box-shadow:
-    inset 0 1px 1px rgba(255, 220, 160, 0.25),
+    inset 0 1px 1px color-mix(in srgb, var(--accent) 22%, transparent),
     0 4px 14px -2px rgba(0, 0, 0, 0.45);
 }
 
@@ -613,11 +609,11 @@
 }
 
 [data-theme="dark"] .top-nav-link.active {
-  background: rgba(255, 181, 104, 0.18);
+  background: var(--accent-soft);
   color: var(--accent);
-  border: 1px solid rgba(255, 181, 104, 0.35);
+  border: 1px solid var(--cat-revenue-border);
   box-shadow:
-    inset 0 1px 1px rgba(255, 220, 160, 0.25),
+    inset 0 1px 1px color-mix(in srgb, var(--accent) 22%, transparent),
     0 3px 10px -1px rgba(0, 0, 0, 0.4);
 }
 
@@ -1166,8 +1162,8 @@
 }
 
 [data-theme="dark"] .overview-stat-card.tile-revenue:hover {
-  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.6), 0 0 24px -4px rgba(255, 181, 104, 0.22), var(--inset-highlight);
-  border-color: rgba(255, 181, 104, 0.35);
+  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.6), 0 0 24px -4px color-mix(in srgb, var(--accent) 22%, transparent), var(--inset-highlight);
+  border-color: var(--cat-revenue-border);
 }
 
 [data-theme="dark"] .overview-stat-card.tile-profit:hover {
@@ -1619,12 +1615,12 @@
 [data-theme="dark"] .segment-button[aria-pressed="true"],
 [data-theme="dark"] .segment-button[aria-checked="true"],
 [data-theme="dark"] .segment-button[aria-selected="true"] {
-  background: rgba(255, 181, 104, 0.18);
+  background: var(--accent-soft);
   color: var(--accent);
-  border: 1px solid rgba(255, 181, 104, 0.35);
+  border: 1px solid var(--cat-revenue-border);
   box-shadow:
     0 2px 10px -1px rgba(0, 0, 0, 0.4),
-    inset 0 1px 1px rgba(255, 220, 160, 0.2);
+    inset 0 1px 1px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .period-selector {
@@ -1811,7 +1807,7 @@
 }
 
 [data-theme="dark"] .bar-current {
-  filter: drop-shadow(0 0 14px rgba(255, 181, 104, 0.4));
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 40%, transparent));
 }
 
 [data-theme="dark"] .bar-prior {
@@ -2072,8 +2068,8 @@
 
 [data-theme="dark"] .docs-choose-button {
   background: var(--accent);
-  color: #171412;
-  border: 1px solid rgba(255, 220, 160, 0.3);
+  color: var(--accent-ink, #0a1b1e);
+  border: 1px solid var(--cat-revenue-border);
 }
 
 .docs-choose-button:hover,
@@ -2285,8 +2281,8 @@
 
 [data-theme="dark"] .docs-btn-simulate {
   background: var(--accent);
-  color: #171412;
-  border: 1px solid rgba(255, 220, 160, 0.3);
+  color: var(--accent-ink, #0a1b1e);
+  border: 1px solid var(--cat-revenue-border);
 }
 
 .docs-btn-simulate:hover:not(:disabled) {
@@ -2761,8 +2757,8 @@
 
 [data-theme="dark"] .primary-action-btn {
   background: var(--accent);
-  color: #171412;
-  border: 1px solid rgba(255, 220, 160, 0.3);
+  color: var(--accent-ink, #0a1b1e);
+  border: 1px solid var(--cat-revenue-border);
 }
 
 .primary-action-btn:hover {
@@ -3067,8 +3063,8 @@
 }
 
 [data-theme="dark"] .ratio-card-growth:hover {
-  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.6), 0 0 24px -4px rgba(255, 181, 104, 0.22), var(--inset-highlight);
-  border-color: rgba(255, 181, 104, 0.35);
+  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.6), 0 0 24px -4px color-mix(in srgb, var(--accent) 22%, transparent), var(--inset-highlight);
+  border-color: var(--cat-revenue-border);
 }
 
 [data-theme="dark"] .ratio-card-profitability:hover {
@@ -3329,11 +3325,11 @@
 }
 
 .financial-table tr:hover td {
-  background: rgba(255, 181, 104, 0.05);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
 [data-theme="dark"] .financial-table tr:hover td {
-  background: rgba(255, 181, 104, 0.07);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .selected-col-head {
@@ -3744,13 +3740,14 @@
 }
 
 .landing-nav {
-  width: min(1180px, calc(100% - 40px));
-  height: 68px;
+  box-sizing: border-box;
+  width: min(1120px, calc(100% - 2 * var(--page-gutter, 20px)));
+  height: 64px;
   margin: 14px auto;
-  padding: 0 12px 0 16px;
+  padding: 0 12px 0 18px;
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: clamp(12px, 2vw, 28px);
   position: sticky;
   top: 14px;
   z-index: 100;
@@ -3798,9 +3795,11 @@
 .landing-nav-cta,
 .hero-primary {
   gap: 8px;
-  color: #fff;
+  color: var(--accent-ink, #fff);
   background: var(--accent);
   border-radius: var(--radius-pill);
+  white-space: nowrap;
+  flex-shrink: 0;
   box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 .landing-nav-cta { height: 44px; padding: 0 18px; font-size: 12px; }
@@ -4258,8 +4257,9 @@
 .landing-final .hero-primary { margin: 0 auto; }
 
 .condensed-summary-section {
-  width: min(1120px, calc(100% - 40px));
-  margin: 48px auto 36px;
+  width: min(1120px, calc(100% - 2 * var(--page-gutter, 20px)));
+  margin: 0 auto;
+  padding-block: clamp(32px, 5vw, 60px);
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -5673,7 +5673,7 @@
   --panel-gap:clamp(16px, 2vw, 24px);
 }
 [data-density="compact"] { --panel-gap:12px; }
-.landing-page :is(.landing-nav,.landing-hero,.capabilities-section,.scope-section,.trace-section,.landing-final,.landing-footer) {
+.landing-page :is(.landing-nav,.landing-hero,.condensed-summary-section,.capabilities-section,.scope-section,.trace-section,.landing-final,.landing-footer) {
   width:min(1120px, calc(100% - 2 * var(--page-gutter)));
 }
 .landing-hero,.trace-section,.scope-section { padding-block:var(--section-space); }
@@ -5692,7 +5692,7 @@
 .page-heading-row,.heading-controls { flex-wrap:wrap; }
 .heading-controls { max-width:100%; }
 .annual-brief { padding:12px 16px; background:var(--panel-soft); }
-[data-theme="dark"] :is(.hero-primary,.landing-nav-cta) { color:var(--canvas); }
+[data-theme="dark"] :is(.hero-primary,.landing-nav-cta) { color:var(--accent-ink, var(--canvas)); }
 .landing-page .trace-stack article { padding-inline:16px; }
 @media (max-width:600px) {
   .landing-footer { align-items:flex-start; flex-direction:column; }
