@@ -15,6 +15,7 @@ interface LedgerScene3DProps {
   isReducedMotion: boolean
   isMobile: boolean
   isDarkTheme: boolean
+  paused?: boolean
   resetSignal: number
   fallback: ReactNode
 }
@@ -300,11 +301,13 @@ export default function LedgerScene3D({
   isReducedMotion,
   isMobile,
   isDarkTheme,
+  paused = false,
   resetSignal,
   fallback,
 }: LedgerScene3DProps) {
   return (
     <Canvas
+      frameloop={paused ? "never" : "always"}
       dpr={isMobile || isReducedMotion ? 1 : [1, 1.5]}
       camera={{ position: [3.4, 2.5, 4.6], fov: 38 }}
       fallback={fallback}

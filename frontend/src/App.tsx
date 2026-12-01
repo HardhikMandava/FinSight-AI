@@ -1,7 +1,7 @@
 import { motion, AnimatePresence, MotionConfig } from "motion/react"
 import { SPRING, EASE_OUT, pageTransition, tabTransition, panelEntrance } from "./utils/motion"
 import MetricTile from "./components/MetricTile"
-import UploadedWorkspace from "./components/UploadedWorkspace"
+import UploadedWorkspace, { getReportPeriods } from "./components/UploadedWorkspace"
 import { readReport } from "./lib/pdfReport"
 import { groupKeys } from "./utils/groupKeys"
 import FinancialBarChart from "./components/FinancialBarChart"
@@ -1505,11 +1505,54 @@ export default function App() {
   // Document list state kept in shared state above page
   const [documents, setDocuments] = useState<LocalDocument[]>([])
   const [chosenSource, setChosenSource] = useState<string | null>(null)
+  const [uploadedPeriodByDoc, setUploadedPeriodByDoc] = useState<Record<string, string>>({})
+  const [uploadedMeasureByDoc, setUploadedMeasureByDoc] = useState<Record<string, number>>({})
   const readyReports = documents.filter(doc => doc.pages?.some(page => page.rows.length > 0))
   const activeReport = chosenSource === "sample" ? undefined :
     readyReports.find(doc => doc.id === chosenSource) ?? readyReports[0]
+  const activeReportPeriods = activeReport?.pages ? getReportPeriods(activeReport.pages) : []
+  const currentUploadedPeriod = activeReport
+    ? (uploadedPeriodByDoc[activeReport.id] && activeReportPeriods.includes(uploadedPeriodByDoc[activeReport.id])
+        ? uploadedPeriodByDoc[activeReport.id]
+        : activeReportPeriods[0] ?? "")
+    : ""
+  const currentUploadedMeasure = activeReport ? (uploadedMeasureByDoc[activeReport.id] ?? 0) : 0
   const latestUpload = useRef<string | null>(null)
   const readers = useRef(new Map<string, AbortController>())
+  const pendingRouteFocus = useRef(false)
+
+  const focusIncomingHeading = (def?: unknown) => {
+    if (!pendingRouteFocus.current) return
+    if (def && typeof def === "object" && "opacity" in def && (def as { opacity?: number }).opacity === 0) {
+      return
+    }
+    pendingRouteFocus.current = false
+    const heading = document.querySelector<HTMLElement>("main h1")
+    if (heading) {
+      heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+    }
+  }
+
+  const switchSource = (nextId: string) => {
+    latestUpload.current = null
+    const prevPeriod = activeReport ? currentUploadedPeriod : period
+    setChosenSource(nextId)
+    if (nextId === "sample") {
+      if (PERIODS_NEWEST_FIRST.includes(prevPeriod as Period)) {
+        setPeriod(prevPeriod as Period)
+      }
+      return
+    }
+    const targetDoc = readyReports.find(doc => doc.id === nextId)
+    if (targetDoc?.pages) {
+      const nextPeriods = getReportPeriods(targetDoc.pages)
+      const resolved = prevPeriod && nextPeriods.includes(prevPeriod) ? prevPeriod : (nextPeriods[0] ?? "")
+      if (resolved) {
+        setUploadedPeriodByDoc(prev => ({ ...prev, [nextId]: resolved }))
+      }
+    }
+  }
 
   useEffect(() => {
     const syncRoute = () => {
@@ -1522,10 +1565,9 @@ export default function App() {
       if (metricParam === "income" || metricParam === "cashFlow" || metricParam === "revenue") setMetric(metricParam)
       if (window.location.hash.startsWith("#/")) {
         window.scrollTo({ top: 0, behavior: "auto" })
-        if (!query.get("focus") || getRouteFromHash() !== "analysis") requestAnimationFrame(() => {
-          const heading=document.querySelector<HTMLElement>("main h1")
-          if (heading) {heading.tabIndex=-1;heading.focus({preventScroll:true})}
-        })
+        if (!query.get("focus") || getRouteFromHash() !== "analysis") {
+          pendingRouteFocus.current = true
+        }
       }
     }
     syncRoute()
@@ -1591,7 +1633,7 @@ export default function App() {
     const nextHash = destination === "landing" ? "#/" : `#/${destination}?year=${period}&metric=${metric}`
     if (window.location.hash === nextHash) {
       setRoute(destination)
-      window.scrollTo({ top: 0, behavior: "smooth" })
+      window.scrollTo({ top: 0, behavior: effectiveReducedMotion ? "auto" : "smooth" })
       return
     }
     window.location.hash = nextHash
@@ -1738,7 +1780,7 @@ export default function App() {
           <div className="workspace-toolbar">
           {readyReports.length === 0 && <span className="workspace-source-note"><Icon name="document" size={15} />Northstar sample</span>}
           {readyReports.length > 0 && <label className="report-source">Workspace data
-            <select value={activeReport?.id ?? "sample"} onChange={event => { latestUpload.current = null; setChosenSource(event.target.value) }}>
+            <select value={activeReport?.id ?? "sample"} onChange={event => switchSource(event.target.value)}>
               {readyReports.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}
               <option value="sample">Northstar sample dataset</option>
             </select>
@@ -1750,19 +1792,31 @@ export default function App() {
           </div>
           <AnimatePresence mode="wait">
             <motion.div
+              className="route-stage"
               key={activeReport?.pages && activePage !== "documents" ? `report-${activeReport.id}-${activePage}` : activePage}
+              onAnimationComplete={focusIncomingHeading}
               {...pageTransition}
             >
               {activePage === "documents" ? (
                 <DocumentsPage
-                  onViewReport={id => { latestUpload.current = null; setChosenSource(id); navigate("overview") }}
+                  onViewReport={id => { switchSource(id); navigate("overview") }}
                   documents={documents}
                   onAddDocument={handleAddDocument}
                   onBack={() => navigate("overview")}
                   onRemoveDocument={handleRemoveDocument}
                 />
               ) : activeReport?.pages ? (
-                <UploadedWorkspace onAnalysis={() => navigate("analysis")} key={activeReport.id} name={activeReport.name} pages={activeReport.pages} view={activePage} />
+                <UploadedWorkspace
+                  onAnalysis={() => navigate("analysis")}
+                  key={activeReport.id}
+                  name={activeReport.name}
+                  pages={activeReport.pages}
+                  view={activePage}
+                  period={currentUploadedPeriod}
+                  onPeriodChange={(next) => setUploadedPeriodByDoc(prev => ({ ...prev, [activeReport.id]: next }))}
+                  selectedMeasure={currentUploadedMeasure}
+                  onSelectMeasure={(idx) => setUploadedMeasureByDoc(prev => ({ ...prev, [activeReport.id]: idx }))}
+                />
               ) : activePage === "analysis" ? (
                 <AnalysisPage
                   focus={destinationFocus} chartMetric={metric} setChartMetric={selectMetric}

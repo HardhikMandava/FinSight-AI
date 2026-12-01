@@ -60,15 +60,30 @@ function displayParts(raw: string, units: string, label: string) {
   }
 }
 
+export function getReportPeriods(pages: ReportPage[]) {
+  const rows = pages.flatMap((page) => page.rows)
+  return Array.from(
+    new Set(rows.flatMap((row) => row.values.map((v) => v.period))),
+  ).sort((a, b) => periodRank(b) - periodRank(a))
+}
+
 export default function UploadedWorkspace({
   name,
   pages,
   view,
+  period: controlledPeriod,
+  onPeriodChange,
+  selectedMeasure: controlledMeasure,
+  onSelectMeasure,
   onAnalysis,
 }: {
   name: string
   pages: ReportPage[]
   view: View
+  period?: string
+  onPeriodChange?: (period: string) => void
+  selectedMeasure?: number
+  onSelectMeasure?: (index: number) => void
   onAnalysis: () => void
 }) {
   const rows = useMemo(
@@ -82,15 +97,23 @@ export default function UploadedWorkspace({
       ),
     [pages],
   )
-  const periods = useMemo(
-    () =>
-      Array.from(
-        new Set(rows.flatMap((row) => row.values.map((v) => v.period))),
-      ).sort((a, b) => periodRank(b) - periodRank(a)),
-    [rows],
-  )
-  const [period, setPeriod] = useState(periods[0])
-  const [selected, setSelected] = useState(0)
+  const periods = useMemo(() => getReportPeriods(pages), [pages])
+  const [localPeriod, setLocalPeriod] = useState(periods[0] ?? "")
+  const period =
+    controlledPeriod && periods.includes(controlledPeriod)
+      ? controlledPeriod
+      : (periods[0] ?? localPeriod)
+  const setPeriod = (next: string) => {
+    setLocalPeriod(next)
+    onPeriodChange?.(next)
+  }
+  const [localSelected, setLocalSelected] = useState(0)
+  const rawSelected = controlledMeasure ?? localSelected
+  const selected = rows.length > 0 ? Math.min(Math.max(0, rawSelected), rows.length - 1) : 0
+  const setSelected = (index: number) => {
+    setLocalSelected(index)
+    onSelectMeasure?.(index)
+  }
   const [query, setQuery] = useState("")
   const available = rows.filter((row) =>
     row.values.some((cell) => cell.period === period),
@@ -190,26 +213,30 @@ export default function UploadedWorkspace({
   const TablePanel = view === "analysis" ? "details" : "section"
   return (
     <div className={`upload-workspace upload-${view}`}>
-      <header key={view} className="page-heading-row entrance entrance-1">
+      <header className="page-heading-row">
         <div>
           <h1>{title}</h1>
-          <p>{name}</p>
+          <p className="upload-source-subtitle" title={name}>{name}</p>
         </div>
-        <div
-          className="sliding-selector floating-pill-selector upload-periods"
-          role="group"
-          aria-label="Reporting period"
-        >
-          {periods.map((p) => (
-            <button
-              className={`segment-button ${period === p ? "active" : ""}`}
-              aria-pressed={period === p}
-              key={p}
-              onClick={() => setPeriod(p)}
-            >
-              {p}
-            </button>
-          ))}
+        <div className="heading-controls">
+          <div
+            className="sliding-selector floating-pill-selector upload-periods"
+            role="group"
+            aria-label="Reporting period"
+          >
+            {periods.map((p) => (
+              <button
+                type="button"
+                className={`segment-button ${period === p ? "active" : ""}`}
+                aria-pressed={period === p}
+                key={p}
+                onClick={() => setPeriod(p)}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <span className="sample-badge">Uploaded PDF</span>
         </div>
       </header>
       {view === "overview" && (
@@ -272,7 +299,7 @@ export default function UploadedWorkspace({
         </>
       )}
       {(view === "overview" || view === "analysis") && source && (
-        <section key={view} className="perf-panel surface entrance entrance-2">
+        <section id="upload-analysis-chart" tabIndex={-1} className="perf-panel surface">
           <div className="panel-header">
             <div>
               <h2>
@@ -391,7 +418,34 @@ export default function UploadedWorkspace({
         </section>
       )}
       {view === "risks" ? (
-        <section className="surface upload-section entrance entrance-2">
+        <>
+          <section className="risks-summary-strip" aria-label="Uploaded report risk summary">
+            <div className="summary-pill surface pill-triggered">
+              <div className="summary-content">
+                <span className="summary-label">Flagged</span>
+                <strong className="summary-count tabular-nums">
+                  {checks.filter((c) => c.status === "Flagged").length}
+                </strong>
+              </div>
+            </div>
+            <div className="summary-pill surface pill-not-triggered">
+              <div className="summary-content">
+                <span className="summary-label">Clear</span>
+                <strong className="summary-count tabular-nums">
+                  {checks.filter((c) => c.status === "Clear").length}
+                </strong>
+              </div>
+            </div>
+            <div className="summary-pill surface pill-not-assessable">
+              <div className="summary-content">
+                <span className="summary-label">Unavailable</span>
+                <strong className="summary-count tabular-nums">
+                  {checks.filter((c) => c.status === "Unavailable").length}
+                </strong>
+              </div>
+            </div>
+          </section>
+          <section className="surface upload-section">
           <div className="risk-review-heading">
             <h2>Risk review</h2>
             <p role="status">
@@ -403,6 +457,7 @@ export default function UploadedWorkspace({
           <div className="chart-switch" role="group" aria-label="Filter checks">
             {["All", "Flagged", "Clear", "Unavailable"].map((f) => (
               <button
+                type="button"
                 key={f}
                 aria-pressed={riskFilter === f}
                 onClick={() => setRiskFilter(f)}
@@ -457,10 +512,14 @@ export default function UploadedWorkspace({
                       </p>
                     )}
                     <button
+                      type="button"
                       className="statement-download"
                       onClick={() => {
                         setSelected(rows.indexOf(c.row!))
                         onAnalysis()
+                        requestAnimationFrame(() => {
+                          document.getElementById("upload-analysis-chart")?.focus({ preventScroll: false })
+                        })
                       }}
                     >
                       Explore {c.row.label} →
@@ -478,6 +537,7 @@ export default function UploadedWorkspace({
             (c) => riskFilter === "All" || c.status === riskFilter,
           ) && <p>No {riskFilter.toLowerCase()} checks for this period.</p>}
         </section>
+        </>
       ) : (
         <TablePanel className="surface upload-section report-statements">
           {view === "analysis" ? (

@@ -74,7 +74,7 @@ export default function WorkspaceSearch({ period }: { period: Period }) {
           </a>
         ))}
         {!results.length && <p>No matches</p>}
-        <button onClick={() => dialog.current?.close()}>Close</button>
+        <button type="button" onClick={() => dialog.current?.close()}>Close</button>
       </dialog>
     </div>
   )

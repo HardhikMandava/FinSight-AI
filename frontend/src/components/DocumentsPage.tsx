@@ -316,10 +316,19 @@ export default function DocumentsPage({
                 </div>
                 <div role="status">
                   {doc.status === "reading" && <>Reading pages… <progress aria-label="PDF reading progress" max={100} value={doc.progress || undefined} /></>}
-                  {doc.error && <p>{doc.error}</p>}
-                  {doc.pages && <p>{doc.pages.length} pages read · {doc.pages.reduce((sum, p) => sum + p.rows.length, 0)} table rows extracted</p>}
+                  {doc.error && <p className="docs-error" role="alert">{doc.error}</p>}
+                  {doc.pages && (
+                    <>
+                      <p>{doc.pages.length} pages read · {doc.pages.reduce((sum, p) => sum + p.rows.length, 0)} table rows extracted</p>
+                      {doc.pages.every(p => !p.text.trim()) ? (
+                        <p className="docs-status-notice">No selectable text found in this PDF. If this is a scanned document, run OCR and upload the searchable PDF.</p>
+                      ) : !doc.pages.some(p => p.rows.length > 0) ? (
+                        <p className="docs-status-notice">Text was extracted, but no structured financial table rows were detected. Expand the pages below to inspect source text.</p>
+                      ) : null}
+                    </>
+                  )}
                 </div>
-                {doc.pages?.some(page => page.rows.length) && <button className="button" onClick={() => onViewReport(doc.id)}>View report overview →</button>}
+                {doc.pages?.some(page => page.rows.length) && <button type="button" className="button primary-cta-btn" onClick={() => onViewReport(doc.id)}>View report overview →</button>}
                 {doc.pages?.map(p => <details className="extracted-page" key={p.page}>
                   <summary>Page {p.page}<small>{p.rows.length} extracted rows</small></summary>
                   {p.unitNotes.map((note, i) => <p key={i}>{note}</p>)}

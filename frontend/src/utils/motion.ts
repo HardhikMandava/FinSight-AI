@@ -7,29 +7,29 @@ export const SPRING = {
 export const EASE_OUT = [0.16, 1, 0.3, 1] as const
 
 export const pageTransition = {
-  initial: { opacity: 0, y: 12 },
+  initial: { opacity: 0, y: 6 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -12 },
-  transition: { duration: 0.32, ease: EASE_OUT },
+  exit: { opacity: 0, y: -6 },
+  transition: { duration: 0.16, ease: EASE_OUT },
 }
 
 export const tabTransition = {
-  initial: { opacity: 0, y: 8 },
+  initial: { opacity: 0, y: 5 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 },
-  transition: { duration: 0.22, ease: EASE_OUT },
+  exit: { opacity: 0, y: -5 },
+  transition: { duration: 0.15, ease: EASE_OUT },
 }
 
 export const cardEntrance = (index = 0) => ({
-  initial: { opacity: 0, y: 16, scale: 0.97 },
+  initial: { opacity: 0, y: 10, scale: 0.985 },
   animate: { opacity: 1, y: 0, scale: 1 },
-  transition: { duration: 0.48, delay: index * 0.06, ease: EASE_OUT },
+  transition: { duration: 0.24, delay: index * 0.03, ease: EASE_OUT },
 })
 
-export const panelEntrance = (delay = 0.12) => ({
-  initial: { opacity: 0, y: 18 },
+export const panelEntrance = (delay = 0.04) => ({
+  initial: { opacity: 0, y: 10 },
   animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.54, delay, ease: EASE_OUT },
+  transition: { duration: 0.26, delay, ease: EASE_OUT },
 })
 
 export const rowEntrance = (index = 0, baseDelay = 0.08) => ({

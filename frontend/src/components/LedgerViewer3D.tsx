@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react"
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react"
 import { motion } from "motion/react"
 import {
   financialData,
@@ -122,6 +122,12 @@ export default function LedgerViewer3D({
   const [isMobile, setIsMobile] = useState(false)
   const [hasWebGL, setHasWebGL] = useState(true)
   const [isDarkTheme, setIsDarkTheme] = useState(false)
+  const [shouldLoadScene, setShouldLoadScene] = useState(
+    () => typeof IntersectionObserver === "undefined",
+  )
+  const [isSceneVisible, setIsSceneVisible] = useState(true)
+  const sectionRef = useRef<HTMLElement>(null)
+  const canvasWrapRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setHasWebGL(detectWebGL())
@@ -146,6 +152,52 @@ export default function LedgerViewer3D({
   }, [])
 
   useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") {
+      setShouldLoadScene(true)
+      return
+    }
+    const sectionEl = sectionRef.current
+    if (!sectionEl) return
+
+    const loadObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoadScene(true)
+          loadObserver.disconnect()
+        }
+      },
+      { rootMargin: "320px 0px" },
+    )
+    loadObserver.observe(sectionEl)
+
+    const canvasEl = canvasWrapRef.current
+    let visObserver: IntersectionObserver | null = null
+    if (canvasEl) {
+      visObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0]
+          if (entry) {
+            setIsSceneVisible(entry.isIntersecting && document.visibilityState === "visible")
+          }
+        },
+        { threshold: 0.05 },
+      )
+      visObserver.observe(canvasEl)
+    }
+
+    const onVisChange = () => {
+      if (document.visibilityState !== "visible") setIsSceneVisible(false)
+    }
+    document.addEventListener("visibilitychange", onVisChange)
+
+    return () => {
+      loadObserver.disconnect()
+      visObserver?.disconnect()
+      document.removeEventListener("visibilitychange", onVisChange)
+    }
+  }, [])
+
+  useEffect(() => {
     if (isReducedMotion) setAutoRotate(false)
   }, [isReducedMotion])
 
@@ -166,6 +218,7 @@ export default function LedgerViewer3D({
 
   return (
     <motion.section
+      ref={sectionRef}
       aria-label="Interactive 3D Financial Ledger Viewer"
       className="ledger-3d-section"
       {...scrollReveal(0)}
@@ -200,23 +253,28 @@ export default function LedgerViewer3D({
 
       <div className="ledger-3d-grid surface">
         {/* 3D Canvas Stage */}
-        <div className="ledger-3d-canvas-wrap">
+        <div ref={canvasWrapRef} className="ledger-3d-canvas-wrap">
           {hasWebGL ? (
-            <SceneErrorBoundary fallback={fallbackNode}>
-              <Suspense fallback={<ChunkLoadingView />}>
-                <LazyLedgerScene3D
-                  selectedPeriod={selectedPeriod}
-                  onSelectPeriod={setSelectedPeriod}
-                  focusMetric={focusMetric}
-                  autoRotate={autoRotate}
-                  isReducedMotion={isReducedMotion}
-                  isMobile={isMobile}
-                  isDarkTheme={isDarkTheme}
-                  resetSignal={resetSignal}
-                  fallback={fallbackNode}
-                />
-              </Suspense>
-            </SceneErrorBoundary>
+            shouldLoadScene ? (
+              <SceneErrorBoundary fallback={fallbackNode}>
+                <Suspense fallback={<ChunkLoadingView />}>
+                  <LazyLedgerScene3D
+                    selectedPeriod={selectedPeriod}
+                    onSelectPeriod={setSelectedPeriod}
+                    focusMetric={focusMetric}
+                    autoRotate={autoRotate}
+                    isReducedMotion={isReducedMotion}
+                    isMobile={isMobile}
+                    isDarkTheme={isDarkTheme}
+                    paused={!isSceneVisible}
+                    resetSignal={resetSignal}
+                    fallback={fallbackNode}
+                  />
+                </Suspense>
+              </SceneErrorBoundary>
+            ) : (
+              <ChunkLoadingView />
+            )
           ) : (
             fallbackNode
           )}
