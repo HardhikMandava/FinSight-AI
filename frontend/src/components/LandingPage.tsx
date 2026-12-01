@@ -4,6 +4,7 @@ import { financialData, SAMPLE_NOTICE } from "../data/financialData"
 import { evaluateRisks } from "../utils/riskEvaluation"
 import LogoMark from "./LogoMark"
 import CinematicProductSequence from "./CinematicProductSequence"
+import LedgerViewer3D from "./LedgerViewer3D"
 
 type LandingPageProps = {
   onExplore: () => void
@@ -109,7 +110,6 @@ export default function LandingPage({
             How it works
           </button>
           <a href="#capabilities">Capabilities</a>
-          <a href="#roadmap">Prototype scope</a>
         </nav>
         <button
           className="button landing-nav-cta"
@@ -263,180 +263,49 @@ export default function LandingPage({
           onExplore={onExplore}
         />
 
-        {/* Core Capabilities Section */}
-        <section className="capabilities-section" id="capabilities">
-          <motion.article className="capability-editorial capability-analysis" {...scrollReveal(0)}>
-            <div className="capability-copy">
-              <h2>Compare years. See the formula.</h2>
-              <p>
-                Inspect five-year historical performance, compare fiscal periods,
-                and check each calculation against the sample statements.
-              </p>
-              <button
-                className="button text-link"
-                onClick={() => { window.location.hash = "/analysis" }}
-                type="button"
-              >
-                Open analysis <ArrowIcon />
-              </button>
-            </div>
-            <div className="ratio-composition surface">
-              <div className="ratio-orbit">
-                <span>8.5%</span>
-                <small>Net margin</small>
-              </div>
-              <div className="ratio-detail">
-                <span>FY2023</span>
-                <strong>10.0%</strong>
-              </div>
-              <div className="ratio-detail current">
-                <span>FY2024</span>
-                <strong>8.5%</strong>
-              </div>
-              <p>−1.5 percentage points YoY</p>
-            </div>
-          </motion.article>
+        {/* Interactive 3D Financial Ledger Product Viewer */}
+        <LedgerViewer3D
+          isReducedMotion={isReducedMotion}
+          onExplore={onExplore}
+        />
 
-          <motion.article className="capability-editorial capability-risk" {...scrollReveal(0.06)}>
-            <div className="rule-list-visual">
-              <div>
-                <i className="watch" />
-                <span>
-                  <strong>Cash flow declined</strong>
-                  <small>Watch · Triggered</small>
-                </span>
-                <b>−10.8%</b>
-              </div>
-              <div>
-                <i className="watch" />
-                <span>
-                  <strong>Current ratio declined</strong>
-                  <small>Watch · Triggered</small>
-                </span>
-                <b>1.58×</b>
-              </div>
-              <div>
-                <i className="clear" />
-                <span>
-                  <strong>Negative cash flow</strong>
-                  <small>Elevated · Not triggered</small>
-                </span>
-                <b>$58M</b>
-              </div>
-            </div>
-            <div className="capability-copy">
-              <h2>See what triggered each flag.</h2>
-              <p>
-                Inspect each threshold alongside the figures that triggered it. Switch fiscal years to see when a signal first appeared.
-              </p>
-            </div>
-          </motion.article>
-
-          <motion.article className="capability-editorial capability-evidence" {...scrollReveal(0.08)}>
-            <div className="capability-copy">
-              <h2>Answers that show their working.</h2>
-              <p>
-                Explore Northstar’s financial questions, or search an uploaded report for a measure and check its source page.
-              </p>
-            </div>
-            <blockquote className="assistant-preview surface">
-              <span className="assistant-source-label">Demo assistant</span>
-              <p>
-                Revenue increased by <mark>7.5%</mark>, from $480M in FY2023 to
-                $516M in FY2024. Operating cash flow declined from $65M to $58M.
-              </p>
-              <footer>
-                <span>Calculated from fictional dataset</span>
-                <span>FY2023–FY2024</span>
-              </footer>
-            </blockquote>
-          </motion.article>
-        </section>
-
-        {/* Traceability Lineage Section */}
-        <motion.section className="trace-section" {...scrollReveal(0)}>
-          <div>
-            <h2>Where the figures come from</h2>
+        {/* Condensed Post-3D Capabilities & CTA */}
+        <motion.section className="condensed-summary-section" id="capabilities" {...scrollReveal(0)}>
+          <div className="condensed-summary-header">
+            <h2>Everything in one workspace.</h2>
+            <p>
+              Five-year statements, formula-backed ratios, rule-based risk flags, and local PDF citation lookup.
+            </p>
           </div>
-          <div className="trace-stack">
-            <motion.article className="surface" whileHover={{ y: -2, scale: 1.01 }} transition={SPRING}>
-              <span className="trace-layer-label">Report</span>
-              <div>
-                <h3>Reported statement figures</h3>
-                <p>
-                  View annual figures from the Northstar sample report.
-                </p>
-              </div>
-              <b className="tabular-nums">$516M</b>
-            </motion.article>
-            <motion.article className="surface" whileHover={{ y: -2, scale: 1.01 }} transition={SPRING}>
-              <span className="trace-layer-label">Formula</span>
-              <div>
-                <h3>Ratio calculations</h3>
-                <p>
-                  Mathematical ratios and percentage changes with visible definitions.
-                </p>
-              </div>
-              <b className="tabular-nums">8.5%</b>
-            </motion.article>
-            <motion.article className="surface" whileHover={{ y: -2, scale: 1.01 }} transition={SPRING}>
-              <span className="trace-layer-label">Lineage</span>
-              <div>
-                <h3>Evidence & citations</h3>
-                <p>
-                  Check extracted figures against the text on their original PDF page.
-                </p>
-              </div>
-              <b>PDF page</b>
-            </motion.article>
+          <div className="condensed-cards-grid">
+            <article className="surface condensed-card">
+              <span className="condensed-tag">Analysis</span>
+              <h3>Compare years &amp; ratios</h3>
+              <p>9 GAAP ratios across FY2020–FY2024 with visible formulas and YoY deltas.</p>
+            </article>
+            <article className="surface condensed-card">
+              <span className="condensed-tag">Screening</span>
+              <h3>Trace every risk flag</h3>
+              <p>7 rule-based thresholds showing Watch and Elevated triggers by period.</p>
+            </article>
+            <article className="surface condensed-card">
+              <span className="condensed-tag">Documents</span>
+              <h3>Upload &amp; verify PDFs</h3>
+              <p>Client-side PDF parsing with page-level figure checks and demo assistant.</p>
+            </article>
           </div>
-        </motion.section>
-
-        {/* Prototype Scope Matrix */}
-        <motion.section className="scope-section" id="roadmap" {...scrollReveal(0)}>
-          <div className="scope-intro">
-            <h2>What you can explore today.</h2>
+          <div className="condensed-cta-bar">
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              transition={SPRING}
+              className="button hero-primary"
+              onClick={onExplore}
+              type="button"
+            >
+              Launch demo workspace <ArrowIcon />
+            </motion.button>
           </div>
-          <div className="scope-columns">
-            <motion.article className="surface scope-card-available" whileHover={{ y: -2 }} transition={SPRING}>
-              <h3 className="scope-col-header">Available in this demo</h3>
-              <ul>
-                <li>Five-year Northstar Manufacturing dataset (FY2020–FY2024)</li>
-                <li>9 calculated financial ratios with missing-data handling</li>
-                <li>7 rule-based screening flags with Watch & Elevated severities</li>
-                <li>Local PDF analysis with page-by-page text and financial figures</li>
-                <li>Interactive demo assistant answering financial queries</li>
-              </ul>
-            </motion.article>
-            <motion.article className="surface scope-card-planned" whileHover={{ y: -2 }} transition={SPRING}>
-              <h3 className="scope-col-header">Requires backend integration</h3>
-              <ul>
-                <li>Server-side PDF OCR parsing and table extraction</li>
-                <li>Document-grounded language model reasoning</li>
-                <li>Page-level bounding box highlights and citation anchors</li>
-                <li>User accounts, persistent libraries, and multi-tenant workspaces</li>
-              </ul>
-            </motion.article>
-          </div>
-        </motion.section>
-
-        {/* Final CTA Section */}
-        <motion.section className="landing-final" {...scrollReveal(0)}>
-          <h2>Explore Northstar’s financials.</h2>
-          <p>
-            Inspect the five-year Northstar dataset across overview, analysis, risk screening,
-            and the interactive demo assistant.
-          </p>
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            transition={SPRING}
-            className="button hero-primary"
-            onClick={onExplore}
-            type="button"
-          >
-            Launch demo workspace <ArrowIcon />
-          </motion.button>
         </motion.section>
       </main>
 

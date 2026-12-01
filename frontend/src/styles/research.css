@@ -338,3 +338,363 @@ details.report-statements {display:block;}
   box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 40%, transparent);
   pointer-events: none;
 }
+
+/* ─── Interactive 3D Financial Ledger Viewer (React Three Fiber) ──────────── */
+.ledger-3d-section {
+  width: min(1120px, calc(100% - 2 * var(--page-gutter)));
+  margin-inline: auto;
+  padding-block: var(--section-space);
+}
+
+.ledger-3d-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.ledger-3d-header h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  margin: 0 0 8px;
+}
+
+.ledger-3d-header p {
+  max-width: 60ch;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.ledger-3d-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ledger-3d-control-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--control);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ledger-3d-control-btn:hover:not(:disabled) {
+  background: var(--control-hover);
+}
+
+.ledger-3d-control-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ledger-3d-control-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ledger-3d-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg), var(--inset-highlight);
+}
+
+.ledger-3d-canvas-wrap {
+  position: relative;
+  min-height: 430px;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, var(--ambient-1), transparent 72%),
+    var(--canvas-soft);
+  border-right: 1px solid var(--border);
+  touch-action: pan-y;
+}
+
+.ledger-3d-hint {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-nav);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+  pointer-events: none;
+  backdrop-filter: blur(12px);
+}
+
+.ledger-3d-sidebar {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: var(--glass-dense);
+}
+
+.ledger-3d-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ledger-3d-label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.ledger-3d-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--control);
+  border: 1px solid var(--border-subtle);
+}
+
+.ledger-3d-pills .segment-button {
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 13px;
+}
+
+.ledger-3d-readout {
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.readout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.readout-head strong {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.readout-delta {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--positive);
+}
+
+.readout-delta.muted {
+  color: var(--text-muted);
+}
+
+.readout-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.readout-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--control);
+  border-left: 3px solid var(--border-strong);
+}
+
+.readout-item.tone-revenue { border-left-color: var(--cat-revenue); }
+.readout-item.tone-profit { border-left-color: var(--cat-profit); }
+.readout-item.tone-cashflow { border-left-color: var(--cat-cashflow); }
+.readout-item.tone-assets { border-left-color: var(--cat-assets); }
+
+.readout-item dt {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
+.readout-item dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ledger-3d-cta {
+  margin-top: auto;
+  width: 100%;
+  min-height: 46px;
+}
+
+/* Loading & Callout inside R3F */
+@keyframes r3f-spin {
+  to { transform: rotate(360deg); }
+}
+
+.r3f-chunk-loader {
+  height: 100%;
+  min-height: 430px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.r3f-loader-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-opaque);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+}
+
+.r3f-loader-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  animation: r3f-spin 700ms linear infinite;
+}
+
+.r3f-callout-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-opaque);
+  border: 1px solid var(--accent);
+  box-shadow: var(--shadow-md);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.r3f-callout-badge strong {
+  color: var(--accent);
+}
+
+/* WebGL Fallback Card */
+.r3f-fallback-card {
+  height: 100%;
+  min-height: 430px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.r3f-fallback-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.r3f-fallback-header span {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.r3f-fallback-header small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.r3f-fallback-bars {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  height: 260px;
+  align-items: end;
+}
+
+.r3f-fallback-col {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 8px;
+  align-items: end;
+  text-align: center;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 4px;
+  border-radius: 12px;
+}
+
+.r3f-fallback-col.active {
+  background: var(--accent-soft);
+}
+
+.r3f-fallback-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.r3f-fallback-track {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.r3f-fallback-fill {
+  width: 68%;
+  border-radius: 8px 8px 3px 3px;
+  transition: height 240ms var(--ease);
+}
+
+.r3f-fallback-year {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 900px) {
+  .ledger-3d-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ledger-3d-canvas-wrap,
+  .r3f-chunk-loader,
+  .r3f-fallback-card {
+    min-height: 340px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}

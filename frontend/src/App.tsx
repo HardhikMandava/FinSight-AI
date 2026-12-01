@@ -1407,7 +1407,7 @@ const REDESIGN_KEY = "finsight-lavender-v2"
 const NAV_LAYOUT_KEY = "finsight-nav-layout"
 
 const DEFAULT_PREFERENCES: UserPreferences = {
-  appearance: "light",
+  appearance: "dark",
   navLayout: "sidebar",
   density: "comfortable",
   textSize: "default",
@@ -1798,8 +1798,86 @@ export default function App() {
                         value={period}
                       />
                       <span className="sample-badge">Sample data</span>
+                      <button
+                        type="button"
+                        className="primary-cta-btn"
+                        onClick={() => navigate("documents")}
+                      >
+                        Upload report
+                      </button>
                     </div>
                   </div>
+
+                  {/* Hero Overview Row: Entity Context Card + Wide Period Balance/Revenue Panel */}
+                  <section className="overview-hero-row" aria-label="Primary financial summary">
+                    <div className="hero-context-card surface">
+                      <span className="hero-eyebrow">Active workspace</span>
+                      <h2 className="hero-entity-title" title="Northstar Manufacturing Corp.">
+                        Northstar Manufacturing Corp.
+                      </h2>
+                      <p className="hero-entity-meta">
+                        {period} · GAAP benchmark (FY2020–FY2024)
+                      </p>
+                      <button
+                        type="button"
+                        className="hero-context-link"
+                        onClick={() => navigate("documents")}
+                      >
+                        Browse documents →
+                      </button>
+                    </div>
+
+                    <div className="hero-balance-panel surface">
+                      <div className="hero-balance-top">
+                        <div>
+                          <span className="hero-eyebrow">Total revenue ({period})</span>
+                          <div className="hero-balance-value tabular-nums">
+                            ${current.revenue.toLocaleString("en-US")}M
+                          </div>
+                        </div>
+                        {previous && (
+                          <span
+                            className={`hero-delta-pill ${
+                              current.revenue >= previous.revenue ? "is-positive" : "is-negative"
+                            }`}
+                          >
+                            {current.revenue >= previous.revenue ? "+" : ""}
+                            {comparison(current.revenue, previous.revenue).toFixed(1)}% vs {priorPeriod}
+                          </span>
+                        )}
+                      </div>
+                      <div className="hero-sparkline-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 240 44" className="hero-sparkline" preserveAspectRatio="none">
+                          <defs>
+                            <linearGradient id="heroMintFill" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
+                              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+                            </linearGradient>
+                          </defs>
+                          {(() => {
+                            const vals = (["FY2020", "FY2021", "FY2022", "FY2023", "FY2024"] as Period[]).map(
+                              (p) => financialData[p].revenue,
+                            )
+                            const min = Math.min(...vals) * 0.92
+                            const max = Math.max(...vals) * 1.04
+                            const pts = vals.map((v, idx) => {
+                              const x = (idx / (vals.length - 1)) * 240
+                              const y = 40 - ((v - min) / (max - min || 1)) * 34
+                              return `${x.toFixed(1)},${y.toFixed(1)}`
+                            })
+                            const linePath = `M ${pts.join(" L ")}`
+                            const areaPath = `${linePath} L 240,44 L 0,44 Z`
+                            return (
+                              <>
+                                <path d={areaPath} fill="url(#heroMintFill)" />
+                                <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
+                              </>
+                            )
+                          })()}
+                        </svg>
+                      </div>
+                    </div>
+                  </section>
 
 
                   {/* Top Row: 4 Metric Cards Across */}
